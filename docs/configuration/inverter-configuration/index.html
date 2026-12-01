@@ -695,6 +695,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#charge-rate-and-wchamax" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Charge rate and WChaMax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#connection-recovery" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1812,6 +1823,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#charge-rate-and-wchamax" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Charge rate and WChaMax
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#connection-recovery" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2004,6 +2026,10 @@ order of several inverters in the config does not mix them up.</p>
 <span class="w">  </span><span class="nt">max_soc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span><span class="w">                </span><span class="c1"># Optional, default: 100</span>
 <span class="w">  </span><span class="nt">revert_seconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span><span class="w">           </span><span class="c1"># Optional, default: 0</span>
 </code></pre></div>
+<h3 id="charge-rate-and-wchamax">Charge rate and <code>WChaMax</code><a class="headerlink" href="#charge-rate-and-wchamax" title="Permanent link">&para;</a></h3>
+<p>The inverter takes charge and discharge limits as a percentage (<code>InWRte</code>/<code>OutWRte</code>, SunSpec model 124). 100 % is the maximum charge rate the inverter reports itself (<code>WChaMax</code>, register 40345), not <code>max_grid_charge_rate</code>. batcontrol reads <code>WChaMax</code> with every storage status read and converts the requested rate in watts against it.</p>
+<p><code>max_grid_charge_rate</code> is only batcontrol's own upper limit: a requested rate above it is capped before the conversion. You can set it lower than <code>WChaMax</code> to charge more slowly than the hardware allows. If it is set higher than <code>WChaMax</code>, batcontrol logs a warning and the inverter limit applies.</p>
+<p>If <code>WChaMax</code> cannot be read or is 0, batcontrol falls back to converting against <code>max_grid_charge_rate</code> and logs a warning.</p>
 <h3 id="connection-recovery">Connection recovery<a class="headerlink" href="#connection-recovery" title="Permanent link">&para;</a></h3>
 <p>A Modbus operation makes at most one reconnect attempt and one retry after a socket timeout, connection error or remote connection close. The socket timeout is five seconds. If reconnecting or retrying fails, the connection is closed and the error reaches the resilient wrapper; the next scheduled control cycle can open a new connection. There is no additional retry loop or sleep in the driver. Modbus exception responses and malformed protocol responses are not retried by this reconnect handler.</p>
 <p>With <code>enable_resilient_wrapper: true</code>, failures after the first successful mode command skip the current cycle. The next cycle reads the inverter again and calculates a new decision; it does not use an old SoC reading or queue the failed command for replay. With the wrapper disabled, an error that survives the bounded reconnect attempt still propagates normally.</p>
