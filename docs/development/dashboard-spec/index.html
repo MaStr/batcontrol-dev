@@ -1919,8 +1919,12 @@ states of the SOC grid, the percent widths derived from the API's energies, form
 <span class="w">  </span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="s2">"no_data_yet"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"No completed control cycle yet. ..."</span><span class="w"> </span><span class="p">}</span>
 </code></pre></div>
-<p>The codes the dashboard has to handle: <code>no_data_yet</code> (503, before the first control cycle),
-<code>not_found</code> (404, e.g. an empty decision journal), and a 422 for an invalid query parameter.</p>
+<p>The codes the dashboard has to handle: <code>no_data_yet</code> and <code>forecast_expired</code> (503, nothing to
+show yet), <code>not_found</code> (404, e.g. an empty decision journal) and <code>unauthorized</code> (401, ask for the
+token). <code>api.js</code> decides on <code>error</code>, not on the status alone: an optional resource answering
+<code>no_data_yet</code>, <code>forecast_expired</code> or <code>not_found</code> is drawn as empty, while a 404 or 503 without
+the envelope comes from a proxy in front of batcontrol and is shown as an error. The full code
+list is in the <a href="../../integrations/rest-api/">REST API reference</a>.</p>
 <h3 id="forecast-slots-and-paging">Forecast slots and paging<a class="headerlink" href="#forecast-slots-and-paging" title="Permanent link">&para;</a></h3>
 <p>A forecast series carries its slots plus <code>total_count</code>, <code>returned_count</code>, <code>offset</code>, <code>has_more</code>
 and <code>next_offset</code>. The dashboard omits <code>limit</code> and takes the whole horizon - it draws a 24 h

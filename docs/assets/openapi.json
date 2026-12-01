@@ -936,6 +936,39 @@
         "title": "Envelope[Version]",
         "type": "object"
       },
+      "ErrorEnvelope": {
+        "description": "Envelope of every non-2xx response of the REST API. ",
+        "properties": {
+          "detail": {
+            "description": "Human readable explanation.",
+            "title": "Detail",
+            "type": "string"
+          },
+          "error": {
+            "description": "Stable, machine readable error code: no_data_yet, forecast_expired, not_found, unauthorized, method_not_allowed, invalid_query or internal_error.",
+            "title": "Error",
+            "type": "string"
+          },
+          "ok": {
+            "default": false,
+            "description": "Always false in an error response.",
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "description": "Server time when the response was built, epoch ms.",
+            "title": "Timestamp",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "timestamp",
+          "error",
+          "detail"
+        ],
+        "title": "ErrorEnvelope",
+        "type": "object"
+      },
       "ForecastBundle": {
         "description": "All four series of one control cycle, for a single poll. ",
         "properties": {
@@ -1156,19 +1189,6 @@
           "value"
         ],
         "title": "ForecastSlot",
-        "type": "object"
-      },
-      "HTTPValidationError": {
-        "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
-            "title": "Detail",
-            "type": "array"
-          }
-        },
-        "title": "HTTPValidationError",
         "type": "object"
       },
       "Health": {
@@ -1970,46 +1990,6 @@
         "title": "Status",
         "type": "object"
       },
-      "ValidationError": {
-        "properties": {
-          "ctx": {
-            "title": "Context",
-            "type": "object"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "title": "Location",
-            "type": "array"
-          },
-          "msg": {
-            "title": "Message",
-            "type": "string"
-          },
-          "type": {
-            "title": "Error Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
-        "title": "ValidationError",
-        "type": "object"
-      },
       "Version": {
         "description": "Version and runtime identification. ",
         "properties": {
@@ -2079,6 +2059,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "unauthorized: api.auth_token is set and the bearer token is missing or wrong."
           }
         },
         "summary": "Battery state and limits",
@@ -2101,6 +2091,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "unauthorized: api.auth_token is set and the bearer token is missing or wrong."
           }
         },
         "summary": "Runtime parameters",
@@ -2123,6 +2123,26 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "unauthorized: api.auth_token is set and the bearer token is missing or wrong."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no_data_yet: no control cycle has completed yet, or forecast_expired: every slot of the last forecast has passed."
           }
         },
         "summary": "Current price and SoC in one call",
@@ -2145,6 +2165,26 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "unauthorized: api.auth_token is set and the bearer token is missing or wrong."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not_found: the requested resource does not exist (yet)."
           }
         },
         "summary": "Why batcontrol chose the current mode",
@@ -2184,15 +2224,25 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "unauthorized: api.auth_token is set and the bearer token is missing or wrong."
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "invalid_query: a path or query parameter is out of range or has the wrong type."
           }
         },
         "summary": "Recent decisions",
@@ -2252,15 +2302,35 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "unauthorized: api.auth_token is set and the bearer token is missing or wrong."
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "invalid_query: a path or query parameter is out of range or has the wrong type."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no_data_yet: no control cycle has completed yet, or forecast_expired: every slot of the last forecast has passed."
           }
         },
         "summary": "All forecast series of the last cycle",
@@ -2334,15 +2404,45 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "unauthorized: api.auth_token is set and the bearer token is missing or wrong."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not_found: the requested resource does not exist (yet)."
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "invalid_query: a path or query parameter is out of range or has the wrong type."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no_data_yet: no control cycle has completed yet, or forecast_expired: every slot of the last forecast has passed."
           }
         },
         "summary": "One forecast series",
@@ -2405,15 +2505,45 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "unauthorized: api.auth_token is set and the bearer token is missing or wrong."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not_found: the requested resource does not exist (yet)."
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "invalid_query: a path or query parameter is out of range or has the wrong type."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no_data_yet: no control cycle has completed yet, or forecast_expired: every slot of the last forecast has passed."
           }
         },
         "summary": "Values of one inverter",
@@ -2436,6 +2566,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "unauthorized: api.auth_token is set and the bearer token is missing or wrong."
           }
         },
         "summary": "Inverters by id",
@@ -2458,6 +2598,26 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "unauthorized: api.auth_token is set and the bearer token is missing or wrong."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no_data_yet: no control cycle has completed yet, or forecast_expired: every slot of the last forecast has passed."
           }
         },
         "summary": "Peak shaving runtime state",
@@ -2480,6 +2640,26 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "unauthorized: api.auth_token is set and the bearer token is missing or wrong."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no_data_yet: no control cycle has completed yet, or forecast_expired: every slot of the last forecast has passed."
           }
         },
         "summary": "Price statistics for the next 24 hours",
@@ -2502,6 +2682,26 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "unauthorized: api.auth_token is set and the bearer token is missing or wrong."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no_data_yet: no control cycle has completed yet, or forecast_expired: every slot of the last forecast has passed."
           }
         },
         "summary": "Solar surplus indicators",
@@ -2524,6 +2724,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "unauthorized: api.auth_token is set and the bearer token is missing or wrong."
           }
         },
         "summary": "Current control state",
@@ -2546,6 +2756,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "unauthorized: api.auth_token is set and the bearer token is missing or wrong."
           }
         },
         "summary": "Version and runtime identification",

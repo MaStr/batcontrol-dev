@@ -934,7 +934,11 @@ port - see the add-on documentation.</p>
 <p>Every response is wrapped in the same envelope:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"timestamp"</span><span class="p">:</span><span class="w"> </span><span class="mi">1792065332218</span><span class="p">,</span><span class="w"> </span><span class="nt">"data"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
 </code></pre></div>
-<p>An error keeps the shape and carries a code instead of data:</p>
+<p>An error keeps the shape and carries a code instead of data. Every non-2xx answer under
+<code>/api/v1/</code> uses it - including a wrong token, an unknown path, a write method and an invalid
+query parameter - so a client only has to handle one error shape. Decide on <code>error</code>, not on the
+HTTP status alone: a 404 or 503 <strong>without</strong> this body comes from a proxy or ingress in front of
+batcontrol, not from batcontrol.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nt">"timestamp"</span><span class="p">:</span><span class="w"> </span><span class="mi">1792065332218</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="s2">"no_data_yet"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"No completed control cycle yet. The first forecast is available after the first evaluation."</span><span class="w"> </span><span class="p">}</span>
@@ -961,15 +965,32 @@ port - see the add-on documentation.</p>
 <tr>
 <td><code>not_found</code></td>
 <td>404</td>
-<td>unknown forecast series or inverter id, or an empty decision journal</td>
+<td>unknown endpoint, forecast series or inverter id, or <code>/decision</code> with an empty decision journal (<code>/decision/history</code> answers 200 with an empty list)</td>
 </tr>
 <tr>
 <td><code>unauthorized</code></td>
 <td>401</td>
-<td><code>api.auth_token</code> is set and the bearer token was missing or wrong</td>
+<td><code>api.auth_token</code> is set and the bearer token was missing or wrong; the response carries <code>WWW-Authenticate: Bearer</code>. <code>/mcp</code> answers a missing or wrong MCP token with the same body</td>
+</tr>
+<tr>
+<td><code>method_not_allowed</code></td>
+<td>405</td>
+<td>anything but <code>GET</code> - the API is read-only</td>
+</tr>
+<tr>
+<td><code>invalid_query</code></td>
+<td>422</td>
+<td>a path or query parameter is out of range or has the wrong type, e.g. <code>limit=0</code>; <code>detail</code> names the parameter</td>
+</tr>
+<tr>
+<td><code>internal_error</code></td>
+<td>500</td>
+<td>a bug while building the response; the details are in the batcontrol log, not in the response</td>
 </tr>
 </tbody>
 </table>
+<p>The error codes each endpoint can return are declared in the OpenAPI schema (<code>ErrorEnvelope</code>).
+Paths outside <code>/api/v1/</code> - the dashboard and <code>/docs</code> - keep plain HTTP errors.</p>
 <h2 id="endpoints">Endpoints<a class="headerlink" href="#endpoints" title="Permanent link">¶</a></h2>
 <table>
 <thead>
