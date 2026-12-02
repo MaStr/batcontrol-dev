@@ -1088,6 +1088,12 @@ parameter whose effective value differs from the configuration file:</p>
 <span class="w">  </span><span class="nt">"peak_shaving.enabled"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"configured"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"effective"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
+<p>The runtime-changeable keys are <code>battery_control.min_price_difference</code>,
+<code>battery_control.min_price_difference_rel</code>, <code>battery_control.always_allow_discharge_limit</code>,
+<code>battery_control.max_charging_from_grid_limit</code>, <code>battery_control.production_offset_percent</code>,
+<code>peak_shaving.enabled</code>, <code>peak_shaving.allow_full_battery_after</code>, <code>peak_shaving.price_limit</code> and
+<code>peak_shaving.price_active</code>. <code>peak_shaving.price_limit</code> is <code>null</code> when no limit is set; every
+number is a real threshold.</p>
 <p>It is empty when nothing is overridden. A temporary suspension of peak shaving by evcc is not a
 parameter change and shows in <code>/peak-shaving</code> (<code>suspended_by</code>) instead.</p>
 <h3 id="inverters">Inverters<a class="headerlink" href="#inverters" title="Permanent link">¶</a></h3>

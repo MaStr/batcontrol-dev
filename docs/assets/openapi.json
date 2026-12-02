@@ -1545,7 +1545,7 @@
                 "type": "null"
               }
             ],
-            "description": "Cheap-slot threshold in EUR/kWh, -1 disables the rule.",
+            "description": "Cheap-slot threshold in EUR/kWh. Null when not set, the price rule is then inactive. Every number, negative ones included, is a real threshold.",
             "title": "Price Limit"
           },
           "solar_cap_active": {

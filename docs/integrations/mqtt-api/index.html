@@ -2569,7 +2569,8 @@ are not affected.</p>
 <li><code>house/batcontrol/peak_shaving/enabled</code> - Whether peak shaving is enabled (<code>true</code>/<code>false</code>)</li>
 <li><code>house/batcontrol/peak_shaving/allow_full_battery_after</code> - Target hour (0-23)</li>
 <li><code>house/batcontrol/peak_shaving/charge_limit</code> - Current charge limit in W (<code>-1</code> = inactive / no limit)</li>
-<li><code>house/batcontrol/peak_shaving/price_limit</code> - Price threshold in EUR/kWh</li>
+<li><code>house/batcontrol/peak_shaving/price_limit</code> - Price threshold in EUR/kWh, <code>None</code> when not set (retained)</li>
+<li><code>house/batcontrol/peak_shaving/price_active</code> - Whether the price rule is active (<code>true</code>/<code>false</code>, retained)</li>
 </ul>
 <h3 id="price-information">Price Information<a class="headerlink" href="#price-information" title="Permanent link">&para;</a></h3>
 <ul>
@@ -2621,7 +2622,8 @@ see the Forecast Data Format section below.</p>
 <ul>
 <li><code>house/batcontrol/peak_shaving/enabled/set</code> - Enable or disable peak shaving (<code>true</code>/<code>false</code>)</li>
 <li><code>house/batcontrol/peak_shaving/allow_full_battery_after/set</code> - Set target hour (0-23)</li>
-<li><code>house/batcontrol/peak_shaving/price_limit/set</code> - Set price threshold in EUR/kWh (<code>-1</code> disables the price component)</li>
+<li><code>house/batcontrol/peak_shaving/price_limit/set</code> - Set price threshold in EUR/kWh. Every number is a real threshold, negative ones included; an empty payload, <code>none</code> or <code>null</code> unsets it. <code>-1</code> is no longer an off-value - use <code>price_active</code> to switch the price rule off.</li>
+<li><code>house/batcontrol/peak_shaving/price_active/set</code> - Switch the price rule on or off (<code>true</code>/<code>false</code>, <code>ON</code>/<code>OFF</code>)</li>
 </ul>
 <p>All <code>/set</code> changes are temporary runtime overrides and are not written back to the configuration file.</p>
 <p>Commands are applied one at a time, in the order they arrive. A command that
