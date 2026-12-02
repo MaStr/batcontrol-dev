@@ -2116,7 +2116,7 @@ do not want the feature.</p>
 <span class="w">  </span><span class="nt">price_active</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">              </span><span class="c1"># price rule enabled</span>
 <span class="w">  </span><span class="nt">solar_cap_active</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span><span class="w">         </span><span class="c1"># solar feed-in limit rule (German Solarspitzengesetz)</span>
 <span class="w">  </span><span class="nt">allow_full_battery_after</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">14</span><span class="w">    </span><span class="c1"># Hour (0-23) -- battery should be full by this hour</span>
-<span class="w">  </span><span class="nt">price_limit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.05</span><span class="w">               </span><span class="c1"># Euro/kWh -- slots at or below this price are "cheap"</span>
+<span class="w">  </span><span class="nt">price_limit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.05</span><span class="w">               </span><span class="c1"># currency/kWh -- slots at or below this price are "cheap"</span>
 <span class="w">  </span><span class="nt">feed_in_limit_w</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span><span class="w">              </span><span class="c1"># Watt -- feed-in power limit (0 = off); formula: 0.6 * kWp * 1000</span>
 <span class="w">  </span><span class="nt">feed_in_limit_headroom</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.0</span><span class="w">     </span><span class="c1"># Safety factor &gt;= 1.0 (recommended 1.1 if underestimated)</span>
 </code></pre></div>
@@ -2165,7 +2165,7 @@ do not want the feature.</p>
 <td><code>price_limit</code></td>
 <td>float</td>
 <td>unset (<code>None</code>)</td>
-<td>Price threshold in Euro/kWh. The price rule only acts when a value is configured (e.g. <code>0.05</code>). Every value is a real threshold, negative ones included - there is no off-value. To switch the price rule off, set <code>price_active: false</code>. The shipped config template sets <code>0.05</code>, so with <code>price_active: true</code> the price rule is active for anyone starting from the template.</td>
+<td>Price threshold in the tariff currency per kWh (<a href="../../configuration/dynamic-tariff-provider/#currency"><code>utility.currency</code></a>, default EUR). The price rule only acts when a value is configured (e.g. <code>0.05</code>). Every value is a real threshold, negative ones included - there is no off-value. To switch the price rule off, set <code>price_active: false</code>. The shipped config template sets <code>0.05</code>, so with <code>price_active: true</code> the price rule is active for anyone starting from the template.</td>
 </tr>
 <tr>
 <td><code>feed_in_limit_w</code></td>
@@ -2186,9 +2186,9 @@ do not want the feature.</p>
 <p class="admonition-title">Changed: <code>price_limit: -1</code> no longer disables the price rule</p>
 <p>Earlier versions documented <code>-1</code> as the way to switch the price rule off. That only held in
 EUR - in SEK or NOK, prices below -1 do occur. <code>-1</code> is now an ordinary threshold like any other
-number: the price rule acts on every slot priced at or below -1. If you used <code>-1</code> to switch it
-off, set <code>price_active: false</code> instead (or remove <code>price_limit</code>). The MQTT topic no longer
-reports an unset limit as <code>-1</code> either, but as <code>None</code>.</p>
+number: the price rule acts on every slot priced at or below -1 in your tariff currency. If you
+used <code>-1</code> to switch it off, set <code>price_active: false</code> instead (or remove <code>price_limit</code>). The
+MQTT topic no longer reports an unset limit as <code>-1</code> either, but as <code>None</code>.</p>
 </div>
 <h3 id="mqtt-runtime-control">MQTT Runtime Control<a class="headerlink" href="#mqtt-runtime-control" title="Permanent link">&para;</a></h3>
 <p>The following parameters can be changed at runtime via MQTT without restarting batcontrol:</p>
@@ -2214,7 +2214,7 @@ reports an unset limit as <code>-1</code> either, but as <code>None</code>.</p>
 <tr>
 <td><code>{base}/peak_shaving/price_limit/set</code></td>
 <td>float, or empty / <code>none</code> / <code>null</code></td>
-<td>Change the price threshold for the price rule. An empty payload, <code>none</code> or <code>null</code> unsets it.</td>
+<td>Change the price threshold for the price rule (currency/kWh). An empty payload, <code>none</code> or <code>null</code> unsets it.</td>
 </tr>
 <tr>
 <td><code>{base}/peak_shaving/price_active/set</code></td>

@@ -2298,7 +2298,7 @@
 </ul>
 <h2 id="price-based-decision-making">Price-Based Decision Making<a class="headerlink" href="#price-based-decision-making" title="Permanent link">&para;</a></h2>
 <h3 id="key-parameters">Key Parameters<a class="headerlink" href="#key-parameters" title="Permanent link">&para;</a></h3>
-<p><strong><code>min_price_difference</code></strong> (absolute): Minimum price difference in Euro to justify grid charging
+<p><strong><code>min_price_difference</code></strong> (absolute): Minimum price difference in your tariff currency per kWh (<a href="../../configuration/dynamic-tariff-provider/#currency"><code>utility.currency</code></a>, default EUR) to justify grid charging
 - Example: 0.05 means current price must be ≥5 cents lower than future price
 - It also ends the look-ahead window used for the discharge reserve, see <a href="../../features/price-difference-calculation/#discharge-reserve-and-grid-recharge-use-different-comparisons">Price Difference Calculation</a></p>
 <p><strong><code>min_price_difference_rel</code></strong> (relative): Percentage-based price difference threshold

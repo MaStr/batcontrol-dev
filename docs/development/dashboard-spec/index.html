@@ -1930,7 +1930,7 @@ list is in the <a href="../../integrations/rest-api/">REST API reference</a>.</p
 and <code>next_offset</code>. The dashboard omits <code>limit</code> and takes the whole horizon - it draws a 24 h
 sparkline and needs the data anyway. The paging exists for the MCP tools, which default to 24 h
 to keep an assistant's context small; see the <a href="../mcp-spec/">MCP specification</a>.</p>
-<p>Each slot is <code>{slot, time_start, time_end, value, power_w?}</code>. <code>value</code> is EUR/kWh for prices and
+<p>Each slot is <code>{slot, time_start, time_end, value, power_w?}</code>. <code>value</code> is currency/kWh for prices (<code>unit</code>, e.g. <code>EUR/kWh</code>) and
 <strong>Wh per slot</strong> for energy series; <code>power_w</code> is the average power over the slot and only
 appears on energy series. At 15-minute resolution those two numbers differ by a factor of four,
 so the dashboard must pick deliberately: Wh for energy totals, <code>power_w</code> for anything labelled W.</p>
@@ -2000,7 +2000,8 @@ never read raw JSON.</p>
   (<code>2 Thu 15:00-15:15</code>). Slot 0 is the interval containing the decision timestamp, each
   slot is <code>interval_minutes</code> long.</li>
 <li>Single slot values (<code>*_slot</code>, <code>recharge_window_end</code>) get their time in brackets.</li>
-<li><code>*price*</code> as EUR, <code>*energy*</code> and <code>demand</code> as rounded Wh, <code>charge_rate</code> and <code>value</code> as W,
+<li><code>*price*</code> in the configured currency (<code>current.price.currency</code>, <code>€</code> for EUR, the ISO code
+  otherwise), <code>*energy*</code> and <code>demand</code> as rounded Wh, <code>charge_rate</code> and <code>value</code> as W,
   modes with their label.</li>
 </ul>
 </li>
@@ -2074,7 +2075,9 @@ reserved (bright and dark variant), always_discharge, current.</p>
 (<code>above 84 %</code>).</p>
 <h3 id="price">PRICE<a class="headerlink" href="#price" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Current price large, in EUR/kWh, from <code>/api/v1/current</code>.</li>
+<li>Current price large, in currency/kWh, from <code>/api/v1/current</code>. The currency comes from
+  <code>current.price.currency</code> (<code>utility.currency</code>); EUR is shown as <code>€</code>, any other currency by its
+  ISO code (<code>0.950 SEK/kWh</code>).</li>
 <li>Sparkline over the next 24 h from hourly means, drawn with the block characters
   <code>_,.-~=#</code> equivalents (<code>U+2581</code> to <code>U+2588</code>), axis labels now / +12h / +24h.</li>
 <li>MIN 24h and MAX 24h each with their time and <strong>SPREAD 24h = max - min</strong>, all from

@@ -219,7 +219,7 @@
                 "type": "null"
               }
             ],
-            "description": "Absolute price delta in EUR/kWh to justify charging.",
+            "description": "Absolute price delta in currency/kWh to justify charging.",
             "title": "Min Price Difference"
           },
           "min_price_difference_rel": {
@@ -314,6 +314,11 @@
             "$ref": "#/components/schemas/BatteryControlConfig",
             "description": "Price decision parameters."
           },
+          "currency": {
+            "description": "ISO 4217 code of all prices (utility.currency), default EUR. A label only, prices are not converted.",
+            "title": "Currency",
+            "type": "string"
+          },
           "evaluation_interval_seconds": {
             "description": "Nominal seconds between two control cycles.",
             "title": "Evaluation Interval Seconds",
@@ -345,6 +350,7 @@
         "required": [
           "interval_minutes",
           "timezone",
+          "currency",
           "evaluation_interval_seconds",
           "battery_control",
           "peak_shaving"
@@ -392,6 +398,11 @@
       "CurrentPrice": {
         "description": "The price situation right now. ",
         "properties": {
+          "currency": {
+            "description": "ISO 4217 code of the prices (utility.currency), e.g. EUR. A label only, prices are not converted.",
+            "title": "Currency",
+            "type": "string"
+          },
           "current": {
             "anyOf": [
               {
@@ -401,7 +412,7 @@
                 "type": "null"
               }
             ],
-            "description": "Price of the current slot in EUR/kWh. Taken from the price forecast, so it is always populated regardless of which decision path ran.",
+            "description": "Price of the current slot in currency/kWh. Taken from the price forecast, so it is always populated regardless of which decision path ran.",
             "title": "Current"
           },
           "current_ts": {
@@ -423,11 +434,11 @@
                 "type": "null"
               }
             ],
-            "description": "Price delta in EUR/kWh that a future slot has to beat before batcontrol charges from the grid for it.",
+            "description": "Price delta in currency/kWh that a future slot has to beat before batcontrol charges from the grid for it.",
             "title": "Min Dynamic Price Difference"
           },
           "unit": {
-            "description": "Always EUR/kWh.",
+            "description": "Price unit, currency/kWh (e.g. EUR/kWh), the currency being utility.currency.",
             "title": "Unit",
             "type": "string"
           }
@@ -435,6 +446,7 @@
         "required": [
           "current_ts",
           "unit",
+          "currency",
           "interval_minutes"
         ],
         "title": "CurrentPrice",
@@ -1016,7 +1028,7 @@
             "type": "integer"
           },
           "price": {
-            "description": "Electricity price per slot in EUR/kWh.",
+            "description": "Electricity price per slot in currency/kWh.",
             "items": {
               "$ref": "#/components/schemas/ForecastSlot"
             },
@@ -1129,7 +1141,7 @@
             "type": "integer"
           },
           "unit": {
-            "description": "EUR/kWh or Wh.",
+            "description": "currency/kWh for prices (e.g. EUR/kWh), Wh for energy series.",
             "title": "Unit",
             "type": "string"
           }
@@ -1177,7 +1189,7 @@
             "type": "integer"
           },
           "value": {
-            "description": "The series value: EUR/kWh for prices, Wh per slot for energy series.",
+            "description": "The series value: currency/kWh for prices, Wh per slot for energy series.",
             "title": "Value",
             "type": "number"
           }
@@ -1545,7 +1557,7 @@
                 "type": "null"
               }
             ],
-            "description": "Cheap-slot threshold in EUR/kWh. Null when not set, the price rule is then inactive. Every number, negative ones included, is a real threshold.",
+            "description": "Cheap-slot threshold in currency/kWh. Null when not set, the price rule is then inactive. Every number, negative ones included, is a real threshold.",
             "title": "Price Limit"
           },
           "solar_cap_active": {
@@ -1675,7 +1687,7 @@
             "type": "integer"
           },
           "value": {
-            "description": "Price in EUR/kWh.",
+            "description": "Price in currency/kWh.",
             "title": "Value",
             "type": "number"
           }
@@ -1693,7 +1705,7 @@
         "description": "Price statistics over the next 24 hours.\n\nThe window starts at the current slot and spans 24 hours, independent of\nthe horizon the optimizer works on. All values are per slot at the\nconfigured resolution (interval_minutes).",
         "properties": {
           "average": {
-            "description": "Mean slot price over the window in EUR/kWh.",
+            "description": "Mean slot price over the window in currency/kWh.",
             "title": "Average",
             "type": "number"
           },
@@ -1713,11 +1725,11 @@
           },
           "max": {
             "$ref": "#/components/schemas/PricePoint",
-            "description": "Most expensive slot in the window, EUR/kWh. The earliest one on a tie."
+            "description": "Most expensive slot in the window, currency/kWh. The earliest one on a tie."
           },
           "min": {
             "$ref": "#/components/schemas/PricePoint",
-            "description": "Cheapest slot in the window, EUR/kWh. The earliest one on a tie."
+            "description": "Cheapest slot in the window, currency/kWh. The earliest one on a tie."
           },
           "min_dynamic_price_difference": {
             "anyOf": [
@@ -1728,7 +1740,7 @@
                 "type": "null"
               }
             ],
-            "description": "Price delta in EUR/kWh that a future slot has to beat before batcontrol charges from the grid for it. Null before the logic has run.",
+            "description": "Price delta in currency/kWh that a future slot has to beat before batcontrol charges from the grid for it. Null before the logic has run.",
             "title": "Min Dynamic Price Difference"
           },
           "rank": {
@@ -1754,12 +1766,12 @@
             "type": "integer"
           },
           "spread": {
-            "description": "max minus min in EUR/kWh.",
+            "description": "max minus min in currency/kWh.",
             "title": "Spread",
             "type": "number"
           },
           "unit": {
-            "description": "Always EUR/kWh.",
+            "description": "Price unit, currency/kWh (e.g. EUR/kWh), the currency being utility.currency.",
             "title": "Unit",
             "type": "string"
           },
@@ -2038,7 +2050,7 @@
     }
   },
   "info": {
-    "description": "\nRead-only access to a running batcontrol instance: control state, battery,\nprice/solar/consumption forecasts and the decision trace that explains why\nbatcontrol chose the current inverter mode.\n\n**This API never changes anything.** Every endpoint is a GET. Runtime\noverrides stay on the MQTT API.\n\nConventions:\n\n* Timestamps are epoch **milliseconds** (the MQTT API uses seconds).\n* Energy is **Wh per forecast slot**; energy series also carry `power_w`, the\n  average power over the slot. At 15-minute resolution those differ by a\n  factor of four.\n* Prices are EUR/kWh with 4 decimals.\n* Forecast slot 0 is the interval containing the current time. Slots that\n  have passed since the last control cycle are not returned.\n",
+    "description": "\nRead-only access to a running batcontrol instance: control state, battery,\nprice/solar/consumption forecasts and the decision trace that explains why\nbatcontrol chose the current inverter mode.\n\n**This API never changes anything.** Every endpoint is a GET. Runtime\noverrides stay on the MQTT API.\n\nConventions:\n\n* Timestamps are epoch **milliseconds** (the MQTT API uses seconds).\n* Energy is **Wh per forecast slot**; energy series also carry `power_w`, the\n  average power over the slot. At 15-minute resolution those differ by a\n  factor of four.\n* Prices are in the configured currency per kWh (`utility.currency`,\n  default EUR, reported by `/config` and in every price `unit`) with 4 decimals.\n* Forecast slot 0 is the interval containing the current time. Slots that\n  have passed since the last control cycle are not returned.\n",
     "summary": "Read-only API of a running batcontrol instance",
     "title": "batcontrol",
     "version": "0.11.1dev"
@@ -2341,7 +2353,7 @@
     },
     "/api/v1/forecast/{series}": {
       "get": {
-        "description": "`price` is EUR/kWh per slot. `consumption`, `production` and `net_consumption` are Wh per slot and additionally carry `power_w`, the average power over the slot. Negative net_consumption means surplus solar energy.",
+        "description": "`price` is in the configured currency per kWh per slot. `consumption`, `production` and `net_consumption` are Wh per slot and additionally carry `power_w`, the average power over the slot. Negative net_consumption means surplus solar energy.",
         "operationId": "get_forecast_series_api_v1_forecast__series__get",
         "parameters": [
           {

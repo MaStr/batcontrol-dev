@@ -388,7 +388,7 @@ Based on the forecasts and current battery state, batcontrol puts your inverter 
 
 ### Key Parameters
 
-**`min_price_difference`** (absolute): Minimum price difference in Euro to justify grid charging
+**`min_price_difference`** (absolute): Minimum price difference in your tariff currency per kWh ([`utility.currency`](https://mastr.github.io/batcontrol/configuration/dynamic-tariff-provider/#currency), default EUR) to justify grid charging
 
 - Example: 0.05 means current price must be ≥5 cents lower than future price
 - It also ends the look-ahead window used for the discharge reserve, see [Price Difference Calculation](https://mastr.github.io/batcontrol/features/price-difference-calculation/#discharge-reserve-and-grid-recharge-use-different-comparisons)
@@ -1038,6 +1038,25 @@ Key names
 
 The credential is `api_token` and the endpoint is `url`, consistently across all configuration sections. The older spellings `apikey`, `apitoken` and `base_url` are still read, but log a deprecation warning at startup. The Home Assistant add-on offers only `url` and `api_token` from version 0.10.0 on - rename them there in the same step as the update.
 
+## Currency
+
+`utility.currency` names the currency your tariff provider delivers its prices in, as an ISO 4217 code. Default: `EUR`.
+
+```
+utility:
+  type: tibber
+  api_token: YOUR-PASSWORD
+  currency: SEK
+```
+
+It is a label only: batcontrol never converts prices. Every price-related value - the tariff prices, `min_price_difference`, `peak_shaving.price_limit`, `fees` and the tariff zone prices - is taken in this currency per kWh. `vat` and `markup` are factors without a unit (`0.19` = 19 %) and stay the same in any currency. The currency is shown
+
+- on the dashboard next to every price,
+- in the REST API and MCP server: `currency` in `/api/v1/config` and `/api/v1/current`, and as `unit` (e.g. `SEK/kWh`) in every price response,
+- in Home Assistant as the unit of the price entities (`Peak Shaving Price Limit`, `Min Price Difference`, `Min Dynamic Price Difference`).
+
+Lower case and surrounding blanks are accepted (`sek` becomes `SEK`). A value that is not a three-letter code is logged as a warning and `EUR` is used instead - a wrong label must not stop battery control.
+
 ## tibber
 
 You need to get an API Key from https://developer.tibber.com/ , which looks like `Zz-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXx`. After obtaining this key, use the following configuration:
@@ -1098,7 +1117,7 @@ Set only `tariff_zone_1`. `zone_1_hours` is optional and defaults to all 24 hour
 ```
 utility:
   type: tariff_zones
-  tariff_zone_1: 0.30   # EUR/kWh incl. VAT/fees, applied to every hour
+  tariff_zone_1: 0.30   # currency/kWh incl. VAT/fees, applied to every hour
 ```
 
 ### Two zones (peak / off-peak)
@@ -1127,15 +1146,15 @@ utility:
 
 ### Configuration reference
 
-| Key             | Required                                            | Description                                    |
-| --------------- | --------------------------------------------------- | ---------------------------------------------- |
-| `type`          | yes                                                 | Must be `tariff_zones`                         |
-| `tariff_zone_1` | **yes**                                             | Price for zone 1 in EUR/kWh (incl. VAT & fees) |
-| `zone_1_hours`  | optional in single-zone mode; required otherwise    | Hours assigned to zone 1                       |
-| `tariff_zone_2` | optional since v0.8.0 (paired with `zone_2_hours`)  | Price for zone 2                               |
-| `zone_2_hours`  | optional since v0.8.0 (paired with `tariff_zone_2`) | Hours assigned to zone 2                       |
-| `tariff_zone_3` | optional (paired with `zone_3_hours`)               | Price for zone 3                               |
-| `zone_3_hours`  | optional (paired with `tariff_zone_3`)              | Hours assigned to zone 3                       |
+| Key             | Required                                            | Description                                         |
+| --------------- | --------------------------------------------------- | --------------------------------------------------- |
+| `type`          | yes                                                 | Must be `tariff_zones`                              |
+| `tariff_zone_1` | **yes**                                             | Price for zone 1 in currency/kWh (incl. VAT & fees) |
+| `zone_1_hours`  | optional in single-zone mode; required otherwise    | Hours assigned to zone 1                            |
+| `tariff_zone_2` | optional since v0.8.0 (paired with `zone_2_hours`)  | Price for zone 2                                    |
+| `zone_2_hours`  | optional since v0.8.0 (paired with `tariff_zone_2`) | Hours assigned to zone 2                            |
+| `tariff_zone_3` | optional (paired with `zone_3_hours`)               | Price for zone 3                                    |
+| `zone_3_hours`  | optional (paired with `tariff_zone_3`)              | Hours assigned to zone 3                            |
 
 #### Hour syntax
 
@@ -1188,7 +1207,7 @@ utility:
   type: energyforecast
   api_token: xxxxxxxxx
   vat: 0.19     # 19% VAT
-  fees: 0.15    # Your network fees (Netzentgelt), EUR/kWh excl. VAT
+  fees: 0.15    # Your network fees (Netzentgelt), currency/kWh excl. VAT
   markup: 0.00  # Optional markup, e.g. supplier margin
   # market_zone: DE  # optional: DE/LU (default, both map to DE-LU market zone), AT, FR, NL, BE, PL, DK1, DK2
 ```
@@ -2124,40 +2143,40 @@ peak_shaving:
   price_active: true              # price rule enabled
   solar_cap_active: false         # solar feed-in limit rule (German Solarspitzengesetz)
   allow_full_battery_after: 14    # Hour (0-23) -- battery should be full by this hour
-  price_limit: 0.05               # Euro/kWh -- slots at or below this price are "cheap"
+  price_limit: 0.05               # currency/kWh -- slots at or below this price are "cheap"
   feed_in_limit_w: 0              # Watt -- feed-in power limit (0 = off); formula: 0.6 * kWp * 1000
   feed_in_limit_headroom: 1.0     # Safety factor >= 1.0 (recommended 1.1 if underestimated)
 ```
 
 ### Parameter Reference
 
-| Parameter                  | Type  | Default        | Description                                                                                                                                                                                                                                                                                                                                                                     |
-| -------------------------- | ----- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`                  | bool  | `false`        | Master switch for peak shaving                                                                                                                                                                                                                                                                                                                                                  |
-| `time_active`              | bool  | `true`         | Enable target-time rule (spread charging until `allow_full_battery_after`)                                                                                                                                                                                                                                                                                                      |
-| `price_active`             | bool  | `true`         | Enable price rule (reserve capacity for cheap slots)                                                                                                                                                                                                                                                                                                                            |
-| `solar_cap_active`         | bool  | `false`        | Enable solar feed-in limit rule (absorb PV above `feed_in_limit_w`)                                                                                                                                                                                                                                                                                                             |
-| `allow_full_battery_after` | int   | `14`           | Target hour (0-23) for the time rule                                                                                                                                                                                                                                                                                                                                            |
-| `price_limit`              | float | unset (`None`) | Price threshold in Euro/kWh. The price rule only acts when a value is configured (e.g. `0.05`). Every value is a real threshold, negative ones included - there is no off-value. To switch the price rule off, set `price_active: false`. The shipped config template sets `0.05`, so with `price_active: true` the price rule is active for anyone starting from the template. |
-| `feed_in_limit_w`          | int   | `0`            | Absolute feed-in power limit in watts (solar rule). Formula: `0.6 * kWp * 1000`. Set to `0` to disable.                                                                                                                                                                                                                                                                         |
-| `feed_in_limit_headroom`   | float | `1.0`          | Safety factor (>= 1.0) on the forecast surplus (solar rule). Recommended: `1.1` if clipping is observed.                                                                                                                                                                                                                                                                        |
+| Parameter                  | Type  | Default        | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------------------- | ----- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`                  | bool  | `false`        | Master switch for peak shaving                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `time_active`              | bool  | `true`         | Enable target-time rule (spread charging until `allow_full_battery_after`)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `price_active`             | bool  | `true`         | Enable price rule (reserve capacity for cheap slots)                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `solar_cap_active`         | bool  | `false`        | Enable solar feed-in limit rule (absorb PV above `feed_in_limit_w`)                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `allow_full_battery_after` | int   | `14`           | Target hour (0-23) for the time rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `price_limit`              | float | unset (`None`) | Price threshold in the tariff currency per kWh ([`utility.currency`](https://mastr.github.io/batcontrol/configuration/dynamic-tariff-provider/#currency), default EUR). The price rule only acts when a value is configured (e.g. `0.05`). Every value is a real threshold, negative ones included - there is no off-value. To switch the price rule off, set `price_active: false`. The shipped config template sets `0.05`, so with `price_active: true` the price rule is active for anyone starting from the template. |
+| `feed_in_limit_w`          | int   | `0`            | Absolute feed-in power limit in watts (solar rule). Formula: `0.6 * kWp * 1000`. Set to `0` to disable.                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `feed_in_limit_headroom`   | float | `1.0`          | Safety factor (>= 1.0) on the forecast surplus (solar rule). Recommended: `1.1` if clipping is observed.                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 **Removed in 0.10.0:** The old `mode` parameter (`time` / `price` / `combined`) is no longer supported; a configuration containing it is rejected at startup. Use the switches above instead (`time` = `time_active` only, `price` = `price_active` only, `combined` = both).
 
 Changed: `price_limit: -1` no longer disables the price rule
 
-Earlier versions documented `-1` as the way to switch the price rule off. That only held in EUR - in SEK or NOK, prices below -1 do occur. `-1` is now an ordinary threshold like any other number: the price rule acts on every slot priced at or below -1. If you used `-1` to switch it off, set `price_active: false` instead (or remove `price_limit`). The MQTT topic no longer reports an unset limit as `-1` either, but as `None`.
+Earlier versions documented `-1` as the way to switch the price rule off. That only held in EUR - in SEK or NOK, prices below -1 do occur. `-1` is now an ordinary threshold like any other number: the price rule acts on every slot priced at or below -1 in your tariff currency. If you used `-1` to switch it off, set `price_active: false` instead (or remove `price_limit`). The MQTT topic no longer reports an unset limit as `-1` either, but as `None`.
 
 ### MQTT Runtime Control
 
 The following parameters can be changed at runtime via MQTT without restarting batcontrol:
 
-| Topic                                              | Accepts                              | Description                                                                                  |
-| -------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `{base}/peak_shaving/enabled/set`                  | `true` / `false`                     | Enable or disable peak shaving                                                               |
-| `{base}/peak_shaving/allow_full_battery_after/set` | int 0-23                             | Change the target hour for the time rule                                                     |
-| `{base}/peak_shaving/price_limit/set`              | float, or empty / `none` / `null`    | Change the price threshold for the price rule. An empty payload, `none` or `null` unsets it. |
-| `{base}/peak_shaving/price_active/set`             | `true` / `false` (also `ON` / `OFF`) | Switch the price rule on or off                                                              |
+| Topic                                              | Accepts                              | Description                                                                                                 |
+| -------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `{base}/peak_shaving/enabled/set`                  | `true` / `false`                     | Enable or disable peak shaving                                                                              |
+| `{base}/peak_shaving/allow_full_battery_after/set` | int 0-23                             | Change the target hour for the time rule                                                                    |
+| `{base}/peak_shaving/price_limit/set`              | float, or empty / `none` / `null`    | Change the price threshold for the price rule (currency/kWh). An empty payload, `none` or `null` unsets it. |
+| `{base}/peak_shaving/price_active/set`             | `true` / `false` (also `ON` / `OFF`) | Switch the price rule on or off                                                                             |
 
 An unset `price_limit` is published as `None` on `{base}/peak_shaving/price_limit`. The Home Assistant entity then shows *unknown*. In Home Assistant the price limit is a text box, the price rule a switch.
 
@@ -3185,12 +3204,12 @@ With the Home Assistant add-on the dashboard is reached through ingress and need
 
 These four hold everywhere in the API. Most integration mistakes come from one of them:
 
-|                |                                                                                                                                                                                                |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Timestamps** | epoch **milliseconds**. The MQTT API uses seconds - do not mix them up.                                                                                                                        |
-| **Energy**     | **Wh per forecast slot**. Energy series additionally carry `power_w`, the average power over the slot. At 15-minute resolution those differ by a factor of **four**.                           |
-| **Prices**     | EUR/kWh, 4 decimals.                                                                                                                                                                           |
-| **Slot 0**     | is the interval containing the **current time**. Slots that have passed since the last control cycle are not returned, so `total_count` shrinks until the next cycle publishes a new forecast. |
+|                |                                                                                                                                                                                                                                                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Timestamps** | epoch **milliseconds**. The MQTT API uses seconds - do not mix them up.                                                                                                                                                                                                                                                   |
+| **Energy**     | **Wh per forecast slot**. Energy series additionally carry `power_w`, the average power over the slot. At 15-minute resolution those differ by a factor of **four**.                                                                                                                                                      |
+| **Prices**     | in the tariff currency per kWh, 4 decimals. The currency is [`utility.currency`](https://mastr.github.io/batcontrol/configuration/dynamic-tariff-provider/#currency) (default EUR); `/config` and `/current` report it as `currency`, every price response names its `unit` (e.g. `EUR/kWh`). Prices are never converted. |
+| **Slot 0**     | is the interval containing the **current time**. Slots that have passed since the last control cycle are not returned, so `total_count` shrinks until the next cycle publishes a new forecast.                                                                                                                            |
 
 Every response is wrapped in the same envelope:
 
@@ -3284,7 +3303,7 @@ curl -s localhost:8080/api/v1/price/status | jq '.data.min'
 
 # The next six price slots
 curl -s 'localhost:8080/api/v1/forecast/price?limit=6' \
-  | jq -r '.data.slots[] | "\(.time_start|tonumber/1000|strftime("%H:%M"))  \(.value) EUR/kWh"'
+  | jq -r '.data | .unit as $u | .slots[] | "\(.time_start|tonumber/1000|strftime("%H:%M"))  \(.value) \($u)"'
 
 # With a token
 curl -s -H "Authorization: Bearer $TOKEN" localhost:8080/api/v1/battery
@@ -3358,7 +3377,7 @@ All read-only, all reporting values from the last completed control cycle.
 | `batcontrol_get_battery`                  | SoC, capacities, reserved energy, SoC limits                                                           |
 | `batcontrol_get_current`                  | Current price together with the SoC                                                                    |
 | `batcontrol_get_price_status`             | Cheapest and most expensive slot, rank of the current price, average and spread over the next 24 hours |
-| `batcontrol_get_price_forecast`           | Price per slot in EUR/kWh                                                                              |
+| `batcontrol_get_price_forecast`           | Price per slot in currency/kWh (`unit`, e.g. `EUR/kWh`)                                                |
 | `batcontrol_get_solar_forecast`           | Expected PV production in Wh per slot                                                                  |
 | `batcontrol_get_consumption_forecast`     | Expected household consumption in Wh per slot                                                          |
 | `batcontrol_get_net_consumption_forecast` | Consumption minus production; negative is surplus                                                      |
@@ -3572,20 +3591,22 @@ See [Peak Shaving](https://mastr.github.io/batcontrol/features/peak-shaving/inde
 - `house/batcontrol/peak_shaving/enabled` - Whether peak shaving is enabled (`true`/`false`)
 - `house/batcontrol/peak_shaving/allow_full_battery_after` - Target hour (0-23)
 - `house/batcontrol/peak_shaving/charge_limit` - Current charge limit in W (`-1` = inactive / no limit)
-- `house/batcontrol/peak_shaving/price_limit` - Price threshold in EUR/kWh, `None` when not set (retained)
+- `house/batcontrol/peak_shaving/price_limit` - Price threshold in currency/kWh, `None` when not set (retained)
 - `house/batcontrol/peak_shaving/price_active` - Whether the price rule is active (`true`/`false`, retained)
 
 ### Price Information
 
-- `house/batcontrol/min_price_difference` - Minimum price difference in EUR (e.g., `0.050`)
+All prices are in the tariff currency per kWh, [`utility.currency`](https://mastr.github.io/batcontrol/configuration/dynamic-tariff-provider/#currency) (default EUR). batcontrol does not convert them; Home Assistant gets the currency as the unit of the price entities (e.g. `SEK/kWh`).
+
+- `house/batcontrol/min_price_difference` - Minimum price difference in currency/kWh (e.g., `0.050`)
 - `house/batcontrol/min_price_difference_rel` - Relative minimum price difference (e.g., `0.100`)
-- `house/batcontrol/min_dynamic_price_difference` - Dynamic price difference limit in EUR
+- `house/batcontrol/min_dynamic_price_difference` - Dynamic price difference limit in currency/kWh
 
 ### Forecasts (JSON Arrays)
 
 - `house/batcontrol/FCST/production` - Forecasted solar production, Wh per interval (plus average W)
 - `house/batcontrol/FCST/consumption` - Forecasted consumption, Wh per interval (plus average W)
-- `house/batcontrol/FCST/prices` - Forecasted electricity prices in EUR
+- `house/batcontrol/FCST/prices` - Forecasted electricity prices in currency/kWh
 - `house/batcontrol/FCST/net_consumption` - Forecasted net consumption, Wh per interval (plus average W)
 
 Each interval is 15 or 60 minutes, depending on `time_resolution_minutes` - see the Forecast Data Format section below.
@@ -3619,7 +3640,7 @@ Batcontrol listens to the following `/set` topics for remote control:
 
 - `house/batcontrol/always_allow_discharge_limit/set` - Set always discharge limit (greater than 0 up to 1.0). `0` and values outside that range are rejected with a warning in the log, the current value stays: with `0` discharging would be allowed at every SoC and batcontrol would control nothing.
 - `house/batcontrol/max_charging_from_grid_limit/set` - Set max charging from grid limit (0.0-1.0). The published value is the limit in effect: while `always_allow_discharge_limit` is lower than the value set here, it stays one percentage point below that limit and returns to the set value once `always_allow_discharge_limit` is raised again.
-- `house/batcontrol/min_price_difference/set` - Set minimum price difference in EUR
+- `house/batcontrol/min_price_difference/set` - Set minimum price difference in currency/kWh
 - `house/batcontrol/min_price_difference_rel/set` - Set relative minimum price difference (e.g. `0.10` for 10%)
 - `house/batcontrol/production_offset/set` - Set production offset multiplier (0.0-2.0)
 
@@ -3627,7 +3648,7 @@ Batcontrol listens to the following `/set` topics for remote control:
 
 - `house/batcontrol/peak_shaving/enabled/set` - Enable or disable peak shaving (`true`/`false`)
 - `house/batcontrol/peak_shaving/allow_full_battery_after/set` - Set target hour (0-23)
-- `house/batcontrol/peak_shaving/price_limit/set` - Set price threshold in EUR/kWh. Every number is a real threshold, negative ones included; an empty payload, `none` or `null` unsets it. `-1` is no longer an off-value - use `price_active` to switch the price rule off.
+- `house/batcontrol/peak_shaving/price_limit/set` - Set price threshold in currency/kWh. Every number is a real threshold, negative ones included; an empty payload, `none` or `null` unsets it. `-1` is no longer an off-value - use `price_active` to switch the price rule off.
 - `house/batcontrol/peak_shaving/price_active/set` - Switch the price rule on or off (`true`/`false`, `ON`/`OFF`)
 
 All `/set` changes are temporary runtime overrides and are not written back to the configuration file.
@@ -3672,7 +3693,7 @@ Where:
 
 - `time_start` - Unix timestamp for start of the interval
 - `time_end` - Unix timestamp for end of the interval (15 or 60 minutes later, depending on `time_resolution_minutes`)
-- `value` - Forecasted value for that interval: Wh for production/consumption/net_consumption, EUR for prices
+- `value` - Forecasted value for that interval: Wh for production/consumption/net_consumption, currency/kWh for prices
 - `power_w` - Only present for production/consumption/net_consumption: the same quantity expressed as average power in W (`value / interval_hours`), so it stays comparable regardless of the configured interval length
 
 ## Example Configurations
@@ -7897,7 +7918,7 @@ The codes the dashboard has to handle: `no_data_yet` and `forecast_expired` (503
 
 A forecast series carries its slots plus `total_count`, `returned_count`, `offset`, `has_more` and `next_offset`. The dashboard omits `limit` and takes the whole horizon - it draws a 24 h sparkline and needs the data anyway. The paging exists for the MCP tools, which default to 24 h to keep an assistant's context small; see the [MCP specification](https://mastr.github.io/batcontrol/development/mcp-spec/index.md).
 
-Each slot is `{slot, time_start, time_end, value, power_w?}`. `value` is EUR/kWh for prices and **Wh per slot** for energy series; `power_w` is the average power over the slot and only appears on energy series. At 15-minute resolution those two numbers differ by a factor of four, so the dashboard must pick deliberately: Wh for energy totals, `power_w` for anything labelled W.
+Each slot is `{slot, time_start, time_end, value, power_w?}`. `value` is currency/kWh for prices (`unit`, e.g. `EUR/kWh`) and **Wh per slot** for energy series; `power_w` is the average power over the slot and only appears on energy series. At 15-minute resolution those two numbers differ by a factor of four, so the dashboard must pick deliberately: Wh for energy totals, `power_w` for anything labelled W.
 
 All values arrive **typed**: numbers are numbers, timestamps are epoch milliseconds. The entire mapping from API payload to view model happens in `src/lib/api.js -> normalize()`. Components never read raw JSON.
 
@@ -7932,7 +7953,7 @@ Labels come from the API, not from a table in the frontend.
 - Values are formatted for humans:
   - Slot lists (integer arrays such as `higher_price_slots`) collapse to a clickable `>329 SLOTS<`. Expanding prints one line per slot with its from-to time (`2 Thu 15:00-15:15`). Slot 0 is the interval containing the decision timestamp, each slot is `interval_minutes` long.
   - Single slot values (`*_slot`, `recharge_window_end`) get their time in brackets.
-  - `*price*` as EUR, `*energy*` and `demand` as rounded Wh, `charge_rate` and `value` as W, modes with their label.
+  - `*price*` in the configured currency (`current.price.currency`, `€` for EUR, the ISO code otherwise), `*energy*` and `demand` as rounded Wh, `charge_rate` and `value` as W, modes with their label.
 - All `>...<` buttons share the global `.toggle` class.
 - Bottom row: the **mode** label large on the left (with its own `since ...`), the **SoC** in percent large on the right.
 
@@ -7961,7 +7982,7 @@ Below that, as text: RESERVED (raw value, plus `-> max. x kWh up to always_allow
 
 ### PRICE
 
-- Current price large, in EUR/kWh, from `/api/v1/current`.
+- Current price large, in currency/kWh, from `/api/v1/current`. The currency comes from `current.price.currency` (`utility.currency`); EUR is shown as `€`, any other currency by its ISO code (`0.950 SEK/kWh`).
 - Sparkline over the next 24 h from hourly means, drawn with the block characters `_,.-~=#` equivalents (`U+2581` to `U+2588`), axis labels now / +12h / +24h.
 - MIN 24h and MAX 24h each with their time and **SPREAD 24h = max - min**, all from `/api/v1/price/status`, and **GRID_CHARGE delta = `min_dynamic_price_difference`**.
 
@@ -8169,7 +8190,7 @@ The fallback is deliberate: securing the API must never silently leave MCP wide 
 | `batcontrol_get_battery`                  | SoC, capacities, reserved energy (raw and capped), SoC limits             | -     |
 | `batcontrol_get_current`                  | Current price together with SoC, in one call                              | -     |
 | `batcontrol_get_price_status`             | Cheapest/most expensive slot, rank, average and spread over the next 24 h | -     |
-| `batcontrol_get_price_forecast`           | Price per slot in EUR/kWh                                                 | yes   |
+| `batcontrol_get_price_forecast`           | Price per slot in currency/kWh (`unit`)                                   | yes   |
 | `batcontrol_get_solar_forecast`           | Expected PV production in Wh per slot                                     | yes   |
 | `batcontrol_get_consumption_forecast`     | Expected consumption in Wh per slot                                       | yes   |
 | `batcontrol_get_net_consumption_forecast` | Consumption minus production; negative = surplus                          | yes   |
