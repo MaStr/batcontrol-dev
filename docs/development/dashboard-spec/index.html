@@ -1401,6 +1401,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#schedule-24h" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SCHEDULE 24H
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1760,6 +1771,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#schedule-24h" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SCHEDULE 24H
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1974,8 +1996,10 @@ never read raw JSON.</p>
 <p>Labels come from the API, not from a table in the frontend.</p>
 <h2 id="layout">Layout<a class="headerlink" href="#layout" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Mobile</strong> (&lt; 820 px), stacked: <strong>DECISION</strong> -&gt; <strong>SOC grid</strong> -&gt; <strong>PRICE</strong>.</li>
-<li><strong>Desktop</strong>: SOC grid on the left, DECISION on the right with PRICE below it.</li>
+<li><strong>Mobile</strong> (&lt; 820 px), stacked: <strong>DECISION</strong> -&gt; <strong>SCHEDULE 24H</strong> -&gt; <strong>SOC grid</strong> -&gt; <strong>PRICE</strong>.</li>
+<li><strong>Desktop</strong>: SOC grid on the left, DECISION on the right with PRICE below it, SCHEDULE 24H
+  below both over the full width.</li>
+<li>SCHEDULE 24H is only rendered when <code>/api/v1/schedule</code> returns a plan.</li>
 <li><strong>Header</strong>: <code>BATCONTROL</code> followed by the version, dimmed like the eval line, linking to
   <code>https://github.com/MaStr/batcontrol/releases/tag/&lt;version&gt;</code> in a new tab
   (<code>target="_blank" rel="noopener"</code>; the tag carries no <code>v</code>, the link text shows <code>v&lt;version&gt;</code>).
@@ -2082,6 +2106,33 @@ reserved (bright and dark variant), always_discharge, current.</p>
   <code>_,.-~=#</code> equivalents (<code>U+2581</code> to <code>U+2588</code>), axis labels now / +12h / +24h.</li>
 <li>MIN 24h and MAX 24h each with their time and <strong>SPREAD 24h = max - min</strong>, all from
   <code>/api/v1/price/status</code>, and <strong>GRID_CHARGE delta = <code>min_dynamic_price_difference</code></strong>.</li>
+</ul>
+<h3 id="schedule-24h">SCHEDULE 24H<a class="headerlink" href="#schedule-24h" title="Permanent link">&para;</a></h3>
+<p>Source: <code>/api/v1/schedule</code> (<code>scheduleView()</code> in <code>lib/api.js</code>, boxes in <code>lib/schedule.js</code>).</p>
+<ul>
+<li><strong>25 hour boxes</strong>: the current local hour plus 24. The hour start is computed from the
+  instant, not with <code>setMinutes(0)</code>, so the repeated hour at the end of DST is not mistaken for
+  its first occurrence. Slots are bucketed into quarters by position; a 60-minute slot fills all
+  four.</li>
+<li><strong>Colour by mode</strong>: -1 <code>--amber</code>, 0 <code>--red</code>, 8 turquoise <code>#2de2e6</code>, 10 <code>--cell-on</code>.
+  Importance is the mode value times -1 (-1 &gt; 0 &gt; 8 &gt; 10).</li>
+<li><strong>Views</strong>: <code>marker</code> (majority, tie to the more important mode, hatched when mixed, a 6 px bar
+  in the colour of a more important mode that lost) is the default below 820 px; <code>quarters</code>
+  (four stripes) above. A <code>matchMedia</code> change switches the view; a manual choice is stored in
+  <code>localStorage</code> per width class (<code>batcontrol.scheduleVariant.narrow|wide</code>), wrapped in
+  try/catch.</li>
+<li><strong>Popover</strong> per hour, keyed by the hour start (not the box index - the boxes shift every
+  hour): tap or click pins it, mouse hover previews it, Escape or a click outside closes both.
+  The whole column of an hour (SoC area plus box, about 80 px) is the touch target, and a
+  horizontal drag scrubs across the hours (<code>touch-action: pan-y</code>). Keyboard access goes through
+  the box buttons (<code>aria-expanded</code>, <code>aria-controls</code>, a label naming every planned mode).</li>
+<li><strong>SoC line</strong>: 50 px for 0-100 % (1 px = 2 %), MIN/MAX dashed. Each segment starts at the
+  slot's <code>soc_start_percent</code>; it breaks where the plan jumps from the planned past quarters to
+  the real SoC.</li>
+<li><strong>Horizon</strong>: a dashed amber <code>plan until HH:MM</code> line at <code>horizon_end</code>; boxes whose last
+  quarter has less than 4 h <code>lookahead_hours</code> are dimmed (opacity 0.4); boxes without a plan
+  are empty and dashed.</li>
+<li><code>overrides</code> is shown as a note: "preview ignores: API mode, ...".</li>
 </ul>
 <h2 id="look-green-screen-terminal">Look: green-screen terminal<a class="headerlink" href="#look-green-screen-terminal" title="Permanent link">&para;</a></h2>
 <ul>
@@ -2286,6 +2337,8 @@ epoch milliseconds in REST.</p>
 </tr>
 </tbody>
 </table>
+<p>The other direction does not hold everywhere: <code>/schedule</code> has no MQTT counterpart on purpose
+(maintainer decision, 2026-11-24) - a 100-slot plan every 15 minutes is no sensor value.</p>
 <p>Not mapped on purpose: the Home Assistant discovery messages (<code>homeassistant/...</code>) are MQTT
 plumbing, not values, and the <code>*/set</code> topics are inputs - the REST API is read-only.</p>
 <h2 id="out-of-scope">Out of scope<a class="headerlink" href="#out-of-scope" title="Permanent link">&para;</a></h2>

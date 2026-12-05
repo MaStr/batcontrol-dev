@@ -1731,6 +1731,10 @@ the network <strong>and</strong> set a token.</p>
 <td>Whether peak shaving ran, was suspended by evcc, and which PV charge limit it set</td>
 </tr>
 <tr>
+<td><code>batcontrol_get_schedule</code></td>
+<td>The expected mode and simulated SoC per slot for the next 24 hours: when it charges from the grid, whether the battery lasts the evening</td>
+</tr>
+<tr>
 <td><code>batcontrol_list_inverters</code></td>
 <td>The inverters by id</td>
 </tr>
@@ -1768,6 +1772,9 @@ several hundred slots it has to pay for. For "when is it cheapest" questions
   does not know that the oven is on.</li>
 <li>The decision journal lives in memory. After a restart it is empty, and it holds a few hundred
   entries at most - it is not a history.</li>
+<li>The schedule (<code>batcontrol_get_schedule</code>) is a simulation with an ideal battery on the same
+  forecasts. It ignores active interventions (it names them) and ends with the forecast - before
+  the day-ahead prices are out, often at midnight.</li>
 <li>Before the first control cycle every tool answers "no data yet" rather than guessing.</li>
 </ul>
 <h2 id="security">Security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h2>

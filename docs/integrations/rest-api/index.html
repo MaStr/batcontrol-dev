@@ -472,6 +472,15 @@
 <nav aria-label="Endpoints" class="md-nav">
 <ul class="md-nav__list">
 <li class="md-nav__item">
+<a class="md-nav__link" href="#schedule-preview">
+<span class="md-ellipsis">
+      
+        Schedule preview
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
 <a class="md-nav__link" href="#price-status">
 <span class="md-ellipsis">
       
@@ -789,6 +798,15 @@
 <nav aria-label="Endpoints" class="md-nav">
 <ul class="md-nav__list">
 <li class="md-nav__item">
+<a class="md-nav__link" href="#schedule-preview">
+<span class="md-ellipsis">
+      
+        Schedule preview
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
 <a class="md-nav__link" href="#price-status">
 <span class="md-ellipsis">
       
@@ -1045,6 +1063,10 @@ Paths outside <code>/api/v1/</code> - the dashboard and <code>/docs</code> - kee
 <td>recent decisions from the in-memory journal</td>
 </tr>
 <tr>
+<td><code>GET /api/v1/schedule</code></td>
+<td>the <a href="#schedule-preview">schedule preview</a> for the next 24 hours: planned mode and simulated SoC per slot</td>
+</tr>
+<tr>
 <td><code>GET /api/v1/peak-shaving</code></td>
 <td>what <a href="../../features/peak-shaving/">peak shaving</a> did in the last cycle: active or suspended by evcc, resulting PV charge limit, outcome of its rules</td>
 </tr>
@@ -1064,6 +1086,24 @@ Paths outside <code>/api/v1/</code> - the dashboard and <code>/docs</code> - kee
 </table>
 <p>Forecast endpoints accept <code>limit</code> and <code>offset</code> and report <code>total_count</code>, <code>has_more</code> and
 <code>next_offset</code>, so a long horizon can be paged.</p>
+<h3 id="schedule-preview">Schedule preview<a class="headerlink" href="#schedule-preview" title="Permanent link">¶</a></h3>
+<p><code>/schedule</code> is the plan behind the dashboard's <a href="../../features/dashboard/#schedule-24h">SCHEDULE 24H</a>
+tile: for every slot from the start of the current hour to the full hour after now + 24 h (or to
+the end of the forecast, <code>horizon_end</code>), the mode the logic is expected to choose and the
+simulated SoC.</p>
+<ul>
+<li>Recomputed every 15 minutes from the forecast of the last control cycle, starting at the
+  current SoC. Slots of the current hour that are already over keep what was planned for them.</li>
+<li>An ideal battery: no losses, within MIN_SOC/MAX_SOC.</li>
+<li>Per slot: <code>mode</code> (with <code>mode_code</code>, <code>mode_label</code>), <code>soc_start_percent</code> and <code>soc_percent</code>,
+  <code>battery_energy_wh</code> (into the battery positive, out of it negative), <code>grid_charge_energy_wh</code>,
+  <code>production_wh</code> and <code>consumption_wh</code>, <code>charge_rate_w</code> in mode -1, <code>charge_limit_w</code> in mode 8,
+  and <code>lookahead_hours</code> - how much forecast is left after the slot. The logic plans less
+  reliably when little is left.</li>
+<li>Active interventions are ignored by the plan and listed in <code>overrides</code>: <code>api_mode</code>,
+  <code>discharge_block</code>, <code>grid_charge_lock</code>, <code>evcc_peak_shaving</code>.</li>
+<li>503 <code>no_data_yet</code> until the first plan exists, <code>forecast_expired</code> once every slot has passed.</li>
+</ul>
 <h3 id="price-status">Price status<a class="headerlink" href="#price-status" title="Permanent link">¶</a></h3>
 <p><code>/price/status</code> covers the <strong>next 24 hours from the current slot</strong>, independent of how far the
 optimizer looks ahead. Every value is per slot at the configured resolution (<code>interval_minutes</code>):

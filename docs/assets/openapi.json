@@ -873,6 +873,31 @@
         "title": "Envelope[PriceStatus]",
         "type": "object"
       },
+      "Envelope_Schedule_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Schedule",
+            "description": "The payload."
+          },
+          "ok": {
+            "default": true,
+            "description": "False only in an error response.",
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "description": "Server time when the response was built, epoch ms.",
+            "title": "Timestamp",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "timestamp",
+          "data"
+        ],
+        "title": "Envelope[Schedule]",
+        "type": "object"
+      },
       "Envelope_SolarMetrics_": {
         "properties": {
           "data": {
@@ -1809,6 +1834,192 @@
         "title": "PriceStatus",
         "type": "object"
       },
+      "Schedule": {
+        "description": "The 24 h schedule preview: planned modes and simulated SoC. ",
+        "properties": {
+          "computed_at": {
+            "description": "When the plan was computed, epoch milliseconds.",
+            "title": "Computed At",
+            "type": "integer"
+          },
+          "gross_capacity_wh": {
+            "description": "Battery capacity in Wh at 100 % SoC.",
+            "title": "Gross Capacity Wh",
+            "type": "number"
+          },
+          "horizon_end": {
+            "description": "End of the forecast the plan is based on, epoch milliseconds. Nothing after it can be planned.",
+            "title": "Horizon End",
+            "type": "integer"
+          },
+          "interval_minutes": {
+            "description": "Slot length in minutes (15 or 60).",
+            "title": "Interval Minutes",
+            "type": "integer"
+          },
+          "max_soc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "MAX_SOC in percent; null when unknown.",
+            "title": "Max Soc"
+          },
+          "min_soc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "MIN_SOC in percent; null when unknown.",
+            "title": "Min Soc"
+          },
+          "overrides": {
+            "description": "Active interventions the plan ignores: api_mode, discharge_block, grid_charge_lock, evcc_peak_shaving.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Overrides",
+            "type": "array"
+          },
+          "slots": {
+            "description": "From the start of the current hour (past quarters as planned) to the full hour after now + 24 h, or to the end of the forecast.",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleSlot"
+            },
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "computed_at",
+          "interval_minutes",
+          "horizon_end",
+          "gross_capacity_wh",
+          "overrides",
+          "slots"
+        ],
+        "title": "Schedule",
+        "type": "object"
+      },
+      "ScheduleSlot": {
+        "description": "One planned slot of the schedule preview. ",
+        "properties": {
+          "battery_energy_wh": {
+            "description": "Energy in Wh into (positive) or out of (negative) the battery during the slot.",
+            "title": "Battery Energy Wh",
+            "type": "number"
+          },
+          "charge_limit_w": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PV charge limit in W; only in mode 8.",
+            "title": "Charge Limit W"
+          },
+          "charge_rate_w": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Grid charge rate in W; only in mode -1.",
+            "title": "Charge Rate W"
+          },
+          "consumption_wh": {
+            "description": "Forecast consumption in Wh in the slot (the remaining part for the current slot).",
+            "title": "Consumption Wh",
+            "type": "number"
+          },
+          "grid_charge_energy_wh": {
+            "description": "Part of battery_energy_wh charged from the grid, in Wh.",
+            "title": "Grid Charge Energy Wh",
+            "type": "number"
+          },
+          "lookahead_hours": {
+            "description": "Hours of forecast left after the end of the slot. The logic plans less reliably near the end of the forecast.",
+            "title": "Lookahead Hours",
+            "type": "number"
+          },
+          "mode": {
+            "description": "Planned inverter mode: -1 force charge from the grid, 0 avoid discharge, 8 limit PV charge rate, 10 allow discharge.",
+            "title": "Mode",
+            "type": "integer"
+          },
+          "mode_code": {
+            "description": "Machine readable mode code.",
+            "title": "Mode Code",
+            "type": "string"
+          },
+          "mode_label": {
+            "description": "Display label of the mode.",
+            "title": "Mode Label",
+            "type": "string"
+          },
+          "production_wh": {
+            "description": "Forecast PV energy in Wh in the slot (the remaining part for the current slot).",
+            "title": "Production Wh",
+            "type": "number"
+          },
+          "soc_percent": {
+            "description": "Simulated SoC in percent at the end of the slot.",
+            "title": "Soc Percent",
+            "type": "number"
+          },
+          "soc_start_percent": {
+            "description": "Simulated SoC in percent at the start of the slot; for the current slot the SoC now.",
+            "title": "Soc Start Percent",
+            "type": "number"
+          },
+          "stored_energy_wh": {
+            "description": "Simulated stored energy in Wh at the end of the slot.",
+            "title": "Stored Energy Wh",
+            "type": "number"
+          },
+          "time_end": {
+            "description": "Slot end, epoch milliseconds.",
+            "title": "Time End",
+            "type": "integer"
+          },
+          "time_start": {
+            "description": "Slot start, epoch milliseconds.",
+            "title": "Time Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "time_start",
+          "time_end",
+          "mode",
+          "mode_code",
+          "mode_label",
+          "soc_start_percent",
+          "soc_percent",
+          "stored_energy_wh",
+          "battery_energy_wh",
+          "grid_charge_energy_wh",
+          "production_wh",
+          "consumption_wh",
+          "lookahead_hours"
+        ],
+        "title": "ScheduleSlot",
+        "type": "object"
+      },
       "SocLimits": {
         "description": "The inverter's own SoC window. ",
         "properties": {
@@ -2677,6 +2888,48 @@
         "summary": "Price statistics for the next 24 hours",
         "tags": [
           "price"
+        ]
+      }
+    },
+    "/api/v1/schedule": {
+      "get": {
+        "description": "The inverter mode the logic is expected to choose in each slot and the simulated SoC, from the current SoC on. Computed every 15 minutes from the forecast of the last control cycle; an ideal battery without losses. Active interventions (API mode, evcc, grid charge lock) are ignored and listed in `overrides`. Returns 503 until the first plan has been computed.",
+        "operationId": "get_schedule_api_v1_schedule_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Schedule_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "unauthorized: api.auth_token is set and the bearer token is missing or wrong."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no_data_yet: no control cycle has completed yet, or forecast_expired: every slot of the last forecast has passed."
+          }
+        },
+        "summary": "Schedule preview for the next 24 hours",
+        "tags": [
+          "forecast"
         ]
       }
     },

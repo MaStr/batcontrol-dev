@@ -1670,7 +1670,7 @@ kept from overwriting each other.</p>
 </tr>
 <tr>
 <td>Scheduler thread</td>
-<td>Periodic provider refreshes (tariff, solar, consumption)</td>
+<td>Periodic provider refreshes (tariff, solar, consumption); the schedule preview every 15 minutes</td>
 <td>no</td>
 </tr>
 <tr>
@@ -1705,6 +1705,10 @@ until the next cycle. Two threads also could not talk to the inverter at the
 same time any more (Fronius HTTP session with digest authentication, Modbus
 TCP socket).</p>
 <h3 id="what-runs-without-the-lock">What runs without the lock<a class="headerlink" href="#what-runs-without-the-lock" title="Permanent link">&para;</a></h3>
+<p>The schedule preview (<code>schedule_simulation.py</code>) runs on the scheduler thread and never takes
+the lock. The cycle publishes its inputs as one frozen <code>ScheduleInputs</code> under the lock; the
+simulation reads only that object, gives each logic instance a private copy of <code>CommonLogic</code>
+and publishes the result as one frozen <code>SchedulePlan</code>.</p>
 <p>Fetching the forecasts (<code>__fetch_forecasts</code>) happens <strong>before</strong> the cycle takes
 the lock. Providers may wait for HTTP (or for their rate limit), and external
 commands must not wait for that. The fetch reads no control state. Building the

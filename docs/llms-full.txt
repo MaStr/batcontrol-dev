@@ -492,7 +492,7 @@ timezone: Europe/Berlin #your time zone. not optional.
 time_resolution_minutes: 60 # Time resolution for forecasts: 15 (quarter-hourly) or 60 (hourly). Default: 60
 loglevel: debug
 logfile_enabled: true
-log_everything: false # if false debug messages from fronius.auth and urllib3.connectionpool will be suppressed
+log_everything: false # if false, chatty libraries (fronius.auth, urllib3, websockets, mcp, sse_starlette) log only warnings or info
 max_logfile_size: 200 #kB
 logfile_path: logs/batcontrol.log
 ```
@@ -547,7 +547,18 @@ The recommended settings are `info` and `debug`. To reduce the noise in the defa
 log_everything: false
 ```
 
-Setting this to `true`, the logmessage from Fronius authentication logic + HTTP-Requests are visible in the logfile. These are very verbose messages, which is the reason to only enable it for debugging purposes.
+Setting this to `true`, the messages of these chatty loggers are visible in the logfile:
+
+| Logger                                                                            | With `false`   |
+| --------------------------------------------------------------------------------- | -------------- |
+| `batcontrol.inverter.fronius.auth` (Fronius authentication)                       | info and above |
+| `urllib3.connectionpool` (every HTTP request)                                     | warnings only  |
+| `websockets.protocol`, `websockets.client`, `asyncio`                             | warnings only  |
+| `batcontrol.forecastconsumption.forecast_homeassistant.details`, `.communication` | info and above |
+| `mcp` and everything below it (one line per MCP request)                          | warnings only  |
+| `sse_starlette.sse` (every event of an MCP streaming response)                    | warnings only  |
+
+These are very verbose messages, which is the reason to only enable it for debugging purposes.
 
 ### Enable / Disable logfile
 
@@ -3157,6 +3168,36 @@ Under the grid: the reserved energy (with the cap, where it applies), usable ver
 
 The current price, a 24-hour sparkline of hourly means, the cheapest and most expensive hour with their times, the spread, and `GRID_CHARGE Δ` - the price difference a future slot has to beat before batcontrol charges from the grid.
 
+### SCHEDULE 24H
+
+What batcontrol is expected to do over the next 24 hours: one box per hour, 25 of them - the current hour plus the next 24, up to the full hour after now + 24 h - with the simulated state of charge as a line above.
+
+| Colour    | Mode                                              |
+| --------- | ------------------------------------------------- |
+| amber     | grid charge (mode -1)                             |
+| red       | discharge blocked (mode 0)                        |
+| turquoise | PV charge limited, e.g. by peak shaving (mode 8)  |
+| green     | discharge allowed (mode 10), the normal operation |
+
+There are two views, switched with `>MARKER<` / `>QUARTERS<`:
+
+- **marker** (default on a phone): each hour shows the mode of most of its four quarters; a tie goes to the more important mode (grid charge before blocked before limited before discharge). A mixed hour is hatched, and a bar along the bottom shows a more important mode that lost the majority - a single quarter of grid charging is never hidden.
+- **quarters** (default on a desktop): four stripes per hour, one per quarter.
+
+Crossing the 820 px breakpoint switches the view; a view picked by hand is remembered per browser for that width. Tap or hover an hour for its four quarters: mode, grid charge rate and energy, PV limit, energy from or into the battery, and the SoC. A finger dragged across the boxes moves through the hours.
+
+The plan ends with the forecast. Before the day-ahead prices are published (around 13:00) that is usually midnight: a dashed `plan until HH:MM` line marks the end and the boxes after it stay empty. The hours with less than **4 hours** of forecast left after them are dimmed - near the end of the forecast the logic cannot see the hours that follow and tends to release the battery, so those hours are less reliable.
+
+How the plan is computed:
+
+- Every 15 minutes, and right after the first control cycle, batcontrol runs its real logic once per upcoming slot, starting from the **current SoC**, with the remaining forecast from that slot on - as the control loop would see it then.
+- The SoC follows from the decided mode: PV surplus charges the battery, a deficit is covered from it (unless discharging is blocked), grid charging adds the charge rate, a PV limit caps the charging. The battery is ideal - no losses - and stays within MIN_SOC and MAX_SOC.
+- Quarters of the current hour that are already over show what was planned for them.
+- Active interventions - a mode set through the API, an evcc discharge block or peak shaving suspension, the grid charge lock - are **ignored**: the plan shows what the logic decides on its own, and a note names the intervention.
+- The preview never changes what batcontrol does. It writes nothing to the decision journal or the Decision sensor and does not talk to the inverter.
+
+The same plan is available as [`GET /api/v1/schedule`](https://mastr.github.io/batcontrol/integrations/rest-api/#schedule-preview) and through the MCP tool `batcontrol_get_schedule`. It is not published on MQTT.
+
 ## Notes
 
 - The whole UI is English, 24-hour times, decimal point.
@@ -3252,12 +3293,23 @@ The error codes each endpoint can return are declared in the OpenAPI schema (`Er
 | `GET /api/v1/solar`                  | solar surplus indicators derived from the forecast (see [forecast metrics](https://mastr.github.io/batcontrol/integrations/forecast-metrics/index.md))                                     |
 | `GET /api/v1/decision`               | the latest decision trace and its plain-language explanation                                                                                                                               |
 | `GET /api/v1/decision/history`       | recent decisions from the in-memory journal                                                                                                                                                |
+| `GET /api/v1/schedule`               | the [schedule preview](#schedule-preview) for the next 24 hours: planned mode and simulated SoC per slot                                                                                   |
 | `GET /api/v1/peak-shaving`           | what [peak shaving](https://mastr.github.io/batcontrol/features/peak-shaving/index.md) did in the last cycle: active or suspended by evcc, resulting PV charge limit, outcome of its rules |
 | `GET /api/v1/inverters`              | the inverters by id                                                                                                                                                                        |
 | `GET /api/v1/inverter/{inverter_id}` | the values of one inverter, as read in the last control cycle                                                                                                                              |
 | `GET /api/v1/config`                 | the runtime parameters behind the decisions, and which of them are overridden at runtime                                                                                                   |
 
 Forecast endpoints accept `limit` and `offset` and report `total_count`, `has_more` and `next_offset`, so a long horizon can be paged.
+
+### Schedule preview
+
+`/schedule` is the plan behind the dashboard's [SCHEDULE 24H](https://mastr.github.io/batcontrol/features/dashboard/#schedule-24h) tile: for every slot from the start of the current hour to the full hour after now + 24 h (or to the end of the forecast, `horizon_end`), the mode the logic is expected to choose and the simulated SoC.
+
+- Recomputed every 15 minutes from the forecast of the last control cycle, starting at the current SoC. Slots of the current hour that are already over keep what was planned for them.
+- An ideal battery: no losses, within MIN_SOC/MAX_SOC.
+- Per slot: `mode` (with `mode_code`, `mode_label`), `soc_start_percent` and `soc_percent`, `battery_energy_wh` (into the battery positive, out of it negative), `grid_charge_energy_wh`, `production_wh` and `consumption_wh`, `charge_rate_w` in mode -1, `charge_limit_w` in mode 8, and `lookahead_hours` - how much forecast is left after the slot. The logic plans less reliably when little is left.
+- Active interventions are ignored by the plan and listed in `overrides`: `api_mode`, `discharge_block`, `grid_charge_lock`, `evcc_peak_shaving`.
+- 503 `no_data_yet` until the first plan exists, `forecast_expired` once every slot has passed.
 
 ### Price status
 
@@ -3371,24 +3423,25 @@ Drop the `headers` block when no token is configured. With the default `host: 12
 
 All read-only, all reporting values from the last completed control cycle.
 
-| Tool                                      | Answers                                                                                                |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `batcontrol_get_status`                   | Which mode is active, who set it, when the next evaluation is due                                      |
-| `batcontrol_get_battery`                  | SoC, capacities, reserved energy, SoC limits                                                           |
-| `batcontrol_get_current`                  | Current price together with the SoC                                                                    |
-| `batcontrol_get_price_status`             | Cheapest and most expensive slot, rank of the current price, average and spread over the next 24 hours |
-| `batcontrol_get_price_forecast`           | Price per slot in currency/kWh (`unit`, e.g. `EUR/kWh`)                                                |
-| `batcontrol_get_solar_forecast`           | Expected PV production in Wh per slot                                                                  |
-| `batcontrol_get_consumption_forecast`     | Expected household consumption in Wh per slot                                                          |
-| `batcontrol_get_net_consumption_forecast` | Consumption minus production; negative is surplus                                                      |
-| `batcontrol_get_solar`                    | Whether there is solar surplus, and how low the battery gets until PV takes over                       |
-| `batcontrol_get_peak_shaving`             | Whether peak shaving ran, was suspended by evcc, and which PV charge limit it set                      |
-| `batcontrol_list_inverters`               | The inverters by id                                                                                    |
-| `batcontrol_get_inverter`                 | The values of one inverter                                                                             |
-| `batcontrol_get_decision`                 | Why the current mode was chosen, with the decisive rule                                                |
-| `batcontrol_list_decisions`               | Recent decisions from the in-memory journal                                                            |
-| `batcontrol_get_config`                   | The thresholds a decision has to be read against                                                       |
-| `batcontrol_get_version`                  | Version, runtime, forecast interval, timezone                                                          |
+| Tool                                      | Answers                                                                                                                                  |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `batcontrol_get_status`                   | Which mode is active, who set it, when the next evaluation is due                                                                        |
+| `batcontrol_get_battery`                  | SoC, capacities, reserved energy, SoC limits                                                                                             |
+| `batcontrol_get_current`                  | Current price together with the SoC                                                                                                      |
+| `batcontrol_get_price_status`             | Cheapest and most expensive slot, rank of the current price, average and spread over the next 24 hours                                   |
+| `batcontrol_get_price_forecast`           | Price per slot in currency/kWh (`unit`, e.g. `EUR/kWh`)                                                                                  |
+| `batcontrol_get_solar_forecast`           | Expected PV production in Wh per slot                                                                                                    |
+| `batcontrol_get_consumption_forecast`     | Expected household consumption in Wh per slot                                                                                            |
+| `batcontrol_get_net_consumption_forecast` | Consumption minus production; negative is surplus                                                                                        |
+| `batcontrol_get_solar`                    | Whether there is solar surplus, and how low the battery gets until PV takes over                                                         |
+| `batcontrol_get_peak_shaving`             | Whether peak shaving ran, was suspended by evcc, and which PV charge limit it set                                                        |
+| `batcontrol_get_schedule`                 | The expected mode and simulated SoC per slot for the next 24 hours: when it charges from the grid, whether the battery lasts the evening |
+| `batcontrol_list_inverters`               | The inverters by id                                                                                                                      |
+| `batcontrol_get_inverter`                 | The values of one inverter                                                                                                               |
+| `batcontrol_get_decision`                 | Why the current mode was chosen, with the decisive rule                                                                                  |
+| `batcontrol_list_decisions`               | Recent decisions from the in-memory journal                                                                                              |
+| `batcontrol_get_config`                   | The thresholds a decision has to be read against                                                                                         |
+| `batcontrol_get_version`                  | Version, runtime, forecast interval, timezone                                                                                            |
 
 Forecast tools default to the next **24 hours** and page for more, so an assistant is not handed several hundred slots it has to pay for. For "when is it cheapest" questions `batcontrol_get_price_status` answers in one small call without any paging.
 
@@ -3399,6 +3452,7 @@ Worth knowing before trusting an answer - the tools say so too, but assistants s
 - The solar and consumption numbers are **forecasts**, not measurements. They say nothing about what the panels produced in the past or what is running right now.
 - The consumption forecast is a load profile scaled to the configured yearly consumption. It does not know that the oven is on.
 - The decision journal lives in memory. After a restart it is empty, and it holds a few hundred entries at most - it is not a history.
+- The schedule (`batcontrol_get_schedule`) is a simulation with an ideal battery on the same forecasts. It ignores active interventions (it names them) and ends with the forecast - before the day-ahead prices are out, often at midnight.
 - Before the first control cycle every tool answers "no data yet" rather than guessing.
 
 ## Security
@@ -7937,8 +7991,9 @@ Labels come from the API, not from a table in the frontend.
 
 ## Layout
 
-- **Mobile** (< 820 px), stacked: **DECISION** -> **SOC grid** -> **PRICE**.
-- **Desktop**: SOC grid on the left, DECISION on the right with PRICE below it.
+- **Mobile** (< 820 px), stacked: **DECISION** -> **SCHEDULE 24H** -> **SOC grid** -> **PRICE**.
+- **Desktop**: SOC grid on the left, DECISION on the right with PRICE below it, SCHEDULE 24H below both over the full width.
+- SCHEDULE 24H is only rendered when `/api/v1/schedule` returns a plan.
 - **Header**: `BATCONTROL` followed by the version, dimmed like the eval line, linking to `https://github.com/MaStr/batcontrol/releases/tag/<version>` in a new tab (`target="_blank" rel="noopener"`; the tag carries no `v`, the link text shows `v<version>`). Then online state, time of the last evaluation, control source, charge rate in W, and the countdown to the next poll.
 
 ## Blocks
@@ -7985,6 +8040,18 @@ Below that, as text: RESERVED (raw value, plus `-> max. x kWh up to always_allow
 - Current price large, in currency/kWh, from `/api/v1/current`. The currency comes from `current.price.currency` (`utility.currency`); EUR is shown as `€`, any other currency by its ISO code (`0.950 SEK/kWh`).
 - Sparkline over the next 24 h from hourly means, drawn with the block characters `_,.-~=#` equivalents (`U+2581` to `U+2588`), axis labels now / +12h / +24h.
 - MIN 24h and MAX 24h each with their time and **SPREAD 24h = max - min**, all from `/api/v1/price/status`, and **GRID_CHARGE delta = `min_dynamic_price_difference`**.
+
+### SCHEDULE 24H
+
+Source: `/api/v1/schedule` (`scheduleView()` in `lib/api.js`, boxes in `lib/schedule.js`).
+
+- **25 hour boxes**: the current local hour plus 24. The hour start is computed from the instant, not with `setMinutes(0)`, so the repeated hour at the end of DST is not mistaken for its first occurrence. Slots are bucketed into quarters by position; a 60-minute slot fills all four.
+- **Colour by mode**: -1 `--amber`, 0 `--red`, 8 turquoise `#2de2e6`, 10 `--cell-on`. Importance is the mode value times -1 (-1 > 0 > 8 > 10).
+- **Views**: `marker` (majority, tie to the more important mode, hatched when mixed, a 6 px bar in the colour of a more important mode that lost) is the default below 820 px; `quarters` (four stripes) above. A `matchMedia` change switches the view; a manual choice is stored in `localStorage` per width class (`batcontrol.scheduleVariant.narrow|wide`), wrapped in try/catch.
+- **Popover** per hour, keyed by the hour start (not the box index - the boxes shift every hour): tap or click pins it, mouse hover previews it, Escape or a click outside closes both. The whole column of an hour (SoC area plus box, about 80 px) is the touch target, and a horizontal drag scrubs across the hours (`touch-action: pan-y`). Keyboard access goes through the box buttons (`aria-expanded`, `aria-controls`, a label naming every planned mode).
+- **SoC line**: 50 px for 0-100 % (1 px = 2 %), MIN/MAX dashed. Each segment starts at the slot's `soc_start_percent`; it breaks where the plan jumps from the planned past quarters to the real SoC.
+- **Horizon**: a dashed amber `plan until HH:MM` line at `horizon_end`; boxes whose last quarter has less than 4 h `lookahead_hours` are dimmed (opacity 0.4); boxes without a plan are empty and dashed.
+- `overrides` is shown as a note: "preview ignores: API mode, ...".
 
 ## Look: green-screen terminal
 
@@ -8048,6 +8115,8 @@ Every value batcontrol publishes on MQTT has a counterpart in the REST API (and 
 | `inverters/<id>/SOC`, `stored_energy`, `stored_usable_energy`, `free_capacity`, `max_capacity`          | `/inverter/{id}`                                                                                            |
 | `inverters/<id>/capacity`, `min_soc`, `max_soc`, `max_grid_charge_rate`, `max_pv_charge_rate` (Fronius) | `/inverter/{id}`                                                                                            |
 | `inverters/<id>/em_mode`, `em_power` (Fronius)                                                          | `/inverter/{id}` `extra`                                                                                    |
+
+The other direction does not hold everywhere: `/schedule` has no MQTT counterpart on purpose (maintainer decision, 2026-11-24) - a 100-slot plan every 15 minutes is no sensor value.
 
 Not mapped on purpose: the Home Assistant discovery messages (`homeassistant/...`) are MQTT plumbing, not values, and the `*/set` topics are inputs - the REST API is read-only.
 
@@ -8196,6 +8265,7 @@ The fallback is deliberate: securing the API must never silently leave MCP wide 
 | `batcontrol_get_net_consumption_forecast` | Consumption minus production; negative = surplus                          | yes   |
 | `batcontrol_get_solar`                    | Solar surplus indicators derived from the forecast                        | -     |
 | `batcontrol_get_peak_shaving`             | Whether peak shaving ran, evcc suspension, resulting PV limit             | -     |
+| `batcontrol_get_schedule`                 | Expected mode and simulated SoC per slot for the next 24 h                | -     |
 | `batcontrol_list_inverters`               | The inverters by id                                                       | -     |
 | `batcontrol_get_inverter`                 | The values of one inverter                                                | -     |
 | `batcontrol_get_decision`                 | Why the current mode was chosen, with the decisive rule                   | -     |
@@ -8575,7 +8645,7 @@ batcontrol is a single process with several threads. Commands from MQTT and evcc
 | `batcontrol-commands` (a `SerialExecutor`) | Every MQTT `/set` callback: `api_set_*`, the grid charge lock topic, the inverters' own set topics (Fronius `em_mode`, ...) | yes                  |
 | evcc network thread (paho)                 | evcc callbacks: `set_discharge_blocked`, the discharge/grid charge limit setters                                            | yes                  |
 | MQTT network thread (paho)                 | Receives messages; queues `/set` callbacks on `batcontrol-commands`; delivers MQTT inverter state                           | no                   |
-| Scheduler thread                           | Periodic provider refreshes (tariff, solar, consumption)                                                                    | no                   |
+| Scheduler thread                           | Periodic provider refreshes (tariff, solar, consumption); the schedule preview every 15 minutes                             | no                   |
 | Web server threads                         | REST API, dashboard, MCP - read only                                                                                        | no                   |
 
 ## The control lock
@@ -8590,6 +8660,8 @@ batcontrol is a single process with several threads. Commands from MQTT and evcc
 What this guarantees: an external command that arrives while a cycle is running waits and is applied **after** the cycle. Before the lock existed, an evcc discharge block could arrive between the cycle's block check and its mode command; the cycle then switched to "allow discharging" after evcc had switched to "avoid discharging", and the battery discharged despite the block until the next cycle. Two threads also could not talk to the inverter at the same time any more (Fronius HTTP session with digest authentication, Modbus TCP socket).
 
 ### What runs without the lock
+
+The schedule preview (`schedule_simulation.py`) runs on the scheduler thread and never takes the lock. The cycle publishes its inputs as one frozen `ScheduleInputs` under the lock; the simulation reads only that object, gives each logic instance a private copy of `CommonLogic` and publishes the result as one frozen `SchedulePlan`.
 
 Fetching the forecasts (`__fetch_forecasts`) happens **before** the cycle takes the lock. Providers may wait for HTTP (or for their rate limit), and external commands must not wait for that. The fetch reads no control state. Building the forecast arrays (which applies the runtime `production_offset`) happens under the lock.
 

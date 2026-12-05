@@ -10,7 +10,7 @@ batcontrol is a single process with several threads. Commands from MQTT and evcc
 | `batcontrol-commands` (a `SerialExecutor`) | Every MQTT `/set` callback: `api_set_*`, the grid charge lock topic, the inverters' own set topics (Fronius `em_mode`, ...) | yes                  |
 | evcc network thread (paho)                 | evcc callbacks: `set_discharge_blocked`, the discharge/grid charge limit setters                                            | yes                  |
 | MQTT network thread (paho)                 | Receives messages; queues `/set` callbacks on `batcontrol-commands`; delivers MQTT inverter state                           | no                   |
-| Scheduler thread                           | Periodic provider refreshes (tariff, solar, consumption)                                                                    | no                   |
+| Scheduler thread                           | Periodic provider refreshes (tariff, solar, consumption); the schedule preview every 15 minutes                             | no                   |
 | Web server threads                         | REST API, dashboard, MCP - read only                                                                                        | no                   |
 
 ## The control lock
@@ -25,6 +25,8 @@ batcontrol is a single process with several threads. Commands from MQTT and evcc
 What this guarantees: an external command that arrives while a cycle is running waits and is applied **after** the cycle. Before the lock existed, an evcc discharge block could arrive between the cycle's block check and its mode command; the cycle then switched to "allow discharging" after evcc had switched to "avoid discharging", and the battery discharged despite the block until the next cycle. Two threads also could not talk to the inverter at the same time any more (Fronius HTTP session with digest authentication, Modbus TCP socket).
 
 ### What runs without the lock
+
+The schedule preview (`schedule_simulation.py`) runs on the scheduler thread and never takes the lock. The cycle publishes its inputs as one frozen `ScheduleInputs` under the lock; the simulation reads only that object, gives each logic instance a private copy of `CommonLogic` and publishes the result as one frozen `SchedulePlan`.
 
 Fetching the forecasts (`__fetch_forecasts`) happens **before** the cycle takes the lock. Providers may wait for HTTP (or for their rate limit), and external commands must not wait for that. The fetch reads no control state. Building the forecast arrays (which applies the runtime `production_offset`) happens under the lock.
 

@@ -1724,7 +1724,7 @@
 time_resolution_minutes: 60 # Time resolution for forecasts: 15 (quarter-hourly) or 60 (hourly). Default: 60
 loglevel: debug
 logfile_enabled: true
-log_everything: false # if false debug messages from fronius.auth and urllib3.connectionpool will be suppressed
+log_everything: false # if false, chatty libraries (fronius.auth, urllib3, websockets, mcp, sse_starlette) log only warnings or info
 max_logfile_size: 200 #kB
 logfile_path: logs/batcontrol.log
 </code></pre></div>
@@ -1762,7 +1762,42 @@ Increases or decreases the verbosity of log messages. Valid entries are</p>
 To reduce the noise in the default setup, we introduced
 <div class="highlight"><pre><span></span><code>log_everything: false
 </code></pre></div>
-Setting this to <code>true</code>, the logmessage from Fronius authentication logic + HTTP-Requests are visible in the logfile. These are very verbose messages, which is the reason to only enable it for debugging purposes.</p>
+Setting this to <code>true</code>, the messages of these chatty loggers are visible in the logfile:</p>
+<table>
+<thead>
+<tr>
+<th>Logger</th>
+<th>With <code>false</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>batcontrol.inverter.fronius.auth</code> (Fronius authentication)</td>
+<td>info and above</td>
+</tr>
+<tr>
+<td><code>urllib3.connectionpool</code> (every HTTP request)</td>
+<td>warnings only</td>
+</tr>
+<tr>
+<td><code>websockets.protocol</code>, <code>websockets.client</code>, <code>asyncio</code></td>
+<td>warnings only</td>
+</tr>
+<tr>
+<td><code>batcontrol.forecastconsumption.forecast_homeassistant.details</code>, <code>.communication</code></td>
+<td>info and above</td>
+</tr>
+<tr>
+<td><code>mcp</code> and everything below it (one line per MCP request)</td>
+<td>warnings only</td>
+</tr>
+<tr>
+<td><code>sse_starlette.sse</code> (every event of an MCP streaming response)</td>
+<td>warnings only</td>
+</tr>
+</tbody>
+</table>
+<p>These are very verbose messages, which is the reason to only enable it for debugging purposes.</p>
 <h3 id="enable-disable-logfile">Enable / Disable logfile<a class="headerlink" href="#enable-disable-logfile" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>logfile_enabled: true
 </code></pre></div>
