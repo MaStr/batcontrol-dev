@@ -1915,7 +1915,7 @@ Details about the Price configuration can be found on <a href="../../features/pr
 </tbody>
 </table>
 <h2 id="configuration-check-at-startup-with-0111">Configuration check at startup (with 0.11.1)<a class="headerlink" href="#configuration-check-at-startup-with-0111" title="Permanent link">&para;</a></h2>
-<p>At startup batcontrol checks <code>battery_control</code> and <code>battery_control_expert</code> and reports its findings in the log, with the prefix <code>[Config]</code>. This is the first step of moving the configuration to typed models (<a href="../../development/pydantic-config-migration/">plan</a>); the other sections follow later.</p>
+<p>The first thing batcontrol does at startup is to check <code>time_resolution_minutes</code>, <code>timezone</code>, <code>battery_control</code>, <code>battery_control_expert</code> and <code>peak_shaving</code>. It reports all findings at once in the log, with the prefix <code>[Config]</code>. This is part of moving the configuration to typed models (<a href="../../development/pydantic-config-migration/">plan</a>); the other sections are still checked where they are used.</p>
 <p><strong>Warnings</strong> - the value is used as before, but it is very likely wrong:</p>
 <table>
 <thead>
@@ -1970,14 +1970,18 @@ Details about the Price configuration can be found on <a href="../../features/pr
 </table>
 <p>The ranges are the same ones that the MQTT/API setters already enforce.</p>
 <p><strong>Numbers given as text</strong> are accepted: <code>"0.05"</code> (in quotes) or <code>" 60 "</code> is used as the number. The Home Assistant add-on delivers some numbers that way. This applies to all numeric keys of both sections and needs no action; it is not reported.</p>
-<p><strong>Errors</strong> - values batcontrol cannot use, for example a text that is not a number such as <code>"abc"</code> or <code>"0,05"</code> for <code>min_price_difference</code>, or an empty value. Values that already stopped batcontrol before (for example <code>round_price_digits: four</code>) still stop it with the same message.</p>
-<p><strong>Always stops startup</strong>, independent of the mode below: <code>always_allow_discharge_limit</code> of <code>0</code> or below (e.g. <code>-0.1</code>, also given as text). With it discharging is always allowed and the price based control never runs. <code>false</code> counts as <code>0</code> here. The MQTT/API setter rejects <code>0</code> as well and keeps the current value. Batcontrol logs the reason (level <code>CRITICAL</code>, prefix <code>[Config]</code>) and exits with code 1 before it connects to the inverter, so the inverter settings stay untouched.</p>
+<p><strong>Errors</strong> - values batcontrol cannot use, for example a text that is not a number such as <code>"abc"</code> or <code>"0,05"</code> for <code>min_price_difference</code>, or an empty value. Batcontrol starts with them, but fails later in the control cycle.</p>
+<p><strong>Always stops startup</strong>, independent of the mode below. Batcontrol logs the reason (level <code>CRITICAL</code>, prefix <code>[Config]</code>) and exits with code 1 before it connects to the inverter, so the inverter settings stay untouched:</p>
+<ul>
+<li>Values batcontrol cannot start with, for example <code>min_grid_charge_soc: 55</code> instead of <code>0.55</code>, <code>round_price_digits: four</code>, <code>peak_shaving.allow_full_battery_after: 24</code> or an unknown <code>timezone</code>. They stopped batcontrol before as well, but some of them only after the inverter settings had been changed.</li>
+<li><code>always_allow_discharge_limit</code> of <code>0</code> or below (e.g. <code>-0.1</code>, also given as text). With it discharging is always allowed and the price based control never runs. <code>false</code> counts as <code>0</code> here. The MQTT/API setter rejects <code>0</code> as well and keeps the current value.</li>
+</ul>
 <p>The environment variable <code>BATCONTROL_CONFIG_VALIDATION</code> controls how errors are handled:</p>
 <ul>
 <li><code>warn</code> (default): errors are logged, batcontrol starts as it did before. A configuration that started with an earlier version keeps starting.</li>
 <li><code>strict</code>: batcontrol stops at startup with a message that names the key. Warnings stay warnings.</li>
 </ul>
-<p><code>time_resolution_minutes</code> is checked before anything else is set up. Only <code>15</code> and <code>60</code> are accepted, also as text (<code>"15"</code>, as the Home Assistant add-on delivers it, or <code>" 15 "</code>). Any other value, or a text that is not a number (e.g. <code>"quarter"</code>), stops startup with a message that names the key and the allowed values.</p>
+<p>For <code>time_resolution_minutes</code> only <code>15</code> and <code>60</code> are accepted, also as text (<code>"15"</code>, as the Home Assistant add-on delivers it, or <code>" 15 "</code>). Any other value, or a text that is not a number (e.g. <code>"quarter"</code>), stops startup with a message that names the key and the allowed values.</p>
 
 
 

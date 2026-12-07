@@ -135,7 +135,7 @@ The add-on builds and runs the image on the user's own machine. A new hard error
 
 So the environment variable **`BATCONTROL_CONFIG_VALIDATION=warn|strict`** defaults to `warn`:
 
-- `warn`: validation problems are logged (implausible values as warnings, values the code will fail on as errors) and startup continues on the existing code path, which raises exactly where it raised before.
+- `warn`: implausible values are logged as warnings, values the code will fail on in the control cycle as errors, and startup continues. Values the core cannot start with stop startup in every mode, see [stage 1b](#stage-1b-one-startup-check-before-the-inverter).
 - `strict`: values the code cannot use stop batcontrol at startup with a message that names the key. Plausibility findings stay warnings.
 
 An unknown value falls back to `warn` with a warning. `strict` becomes the default at the earliest after a release with field experience of `warn`.
@@ -173,7 +173,7 @@ The draft proposed nine pull requests that build the whole infrastructure (corpu
 
 ### Stage 1 — `battery_control` + `battery_control_expert` (warn mode)
 
-- **Hook:** `Batcontrol.__init__` calls the validator right after the `time_resolution_minutes` and `timezone` checks, before any provider or inverter is created. At that point logging is configured with the user's loglevel and logfile, so — unlike validating inside `load_config()` — the messages reach the logfile. It runs before the inverter because the inverter constructors already write to the device (Fronius: Solar API, time-of-use backup, grid charging); a configuration that stops startup must not leave the inverter changed without restoring it. Only the `max_soc` cross-check needs the inverter; it runs separately after `create_inverters()` (`warn_unreachable_always_allow()`) and only warns.
+- **Hook:** `Batcontrol.__init__` calls the validator as its first step, before any provider or inverter is created. At that point logging is configured with the user's loglevel and logfile, so — unlike validating inside `load_config()` — the messages reach the logfile. It runs before the inverter because the inverter constructors already write to the device (Fronius: Solar API, time-of-use backup, grid charging); a configuration that stops startup must not leave the inverter changed without restoring it. Only the `max_soc` cross-check needs the inverter; it runs separately after `create_inverters()` (`warn_unreachable_always_allow()`) and only warns.
 
 - **Stopping messages are logged before the raise.** Every message that stops startup is logged at `CRITICAL` with the `[Config]` prefix, so it reaches the logfile, then `ConfigValidationError` (a `ValueError`) is raised. `__main__` catches it and exits with code 1 without a traceback. When startup stops, the other errors are logged without the `warn` hint "not stopping here".
 
@@ -193,7 +193,7 @@ The draft proposed nine pull requests that build the whole infrastructure (corpu
 
 - **Numeric strings** (`"0.05"`, `" 5 "`) in the numeric fields of both sections are coerced and written back to the dict, in both modes and without a message (debug log only), see "String inputs from the add-on schema".
 
-- **Type problems** in the five unvalidated numeric fields (a non-numeric string, an empty value) are logged as errors in `warn` and stop startup in `strict`; today they start and fail in every control cycle. A boolean is only a warning: it is an `int` subclass and every consumer computes with it as 0 or 1 today. Fields that the core already parses at startup keep their existing hard errors, the model reports them with the same parser.
+- **Type problems** in the five unvalidated numeric fields (a non-numeric string, an empty value) are logged as errors in `warn` and stop startup in `strict`; today they start and fail in every control cycle. A boolean is only a warning: it is an `int` subclass and every consumer computes with it as 0 or 1 today. Fields that the core already parses at startup are hard errors, the model reports them with the same parser (stage 1b).
 
 - **`always_allow_discharge_limit` of 0 or below stops startup in every mode** (maintainer decision). It allows discharging at every SoC, so the price based control never runs; `false` is used as `0` and a negative value (also as a numeric string, `"-0.1"`) acts the same, both stop it as well. This is the one deliberate exception to the guard rail. Values above 1 stay warnings. The MQTT/API setter (`api_set_always_allow_discharge_limit`) rejects 0 at runtime as well and keeps the current value; the Home Assistant number entity starts at 0.01 (step 0.01, so whole percentages from evcc stay valid states). The evcc path (`set_always_allow_discharge_limit`, from `bufferSoc`) is unchanged and can still set 0, which the Home Assistant entity cannot show. A negative infinity string (`"-inf"`) stops startup like any other value below 0.
 
@@ -204,6 +204,17 @@ The draft proposed nine pull requests that build the whole infrastructure (corpu
 - `time_resolution_minutes` is validated first in `Batcontrol.__init__`, before any provider or inverter exists (`config.general.parse_time_resolution`). Numeric strings (`"15"` from the add-on `list(15|60)` schema, `" 15 "`) use the same parsing as the coercion above and become an `int`, which is written back to the dict; anything else than 15 or 60 is a `ValueError` naming the key and the allowed values. Before, a non-numeric string failed with a bare `invalid literal for int()` and `15.0` slipped through as a float.
 
 - **Tests:** dummy config and the doc examples of the two sections validate without any message; one test per limit for its warning; both modes; the env switch; numeric strings are written back and reach the core as numbers; `always_allow_discharge_limit` of 0 or below stops startup in both modes.
+
+### Stage 1b — one startup check before the inverter
+
+Stage 1 only logged values that the core rejects later in `__init__`. Several of those checks run after `create_inverters()`, so batcontrol stopped with a traceback and left the inverter changed. `validate_config()` (`config/validation.py`) is now the single entry point and the first step of `Batcontrol.__init__`:
+
+- It covers `time_resolution_minutes`, `timezone`, `battery_control`, `battery_control_expert` and `peak_shaving`, and reports all findings at once.
+- **Fatal** (stops in every mode): what the core cannot start with. The check uses the core's own parsers, so the guard rail holds. A test starts the core without the validation for every fatal case and expects it to fail as well.
+- **Error** (stops only in `strict`): the keys in `NOT_PARSED_AT_STARTUP`, which start and fail in the control cycle. `max_charging_from_grid_limit` is fatal if `min_grid_charge_soc` is set, because the core compares the two at startup.
+- The core keeps its own parsing. It needs the parsed values, and it is the fallback if the validation itself fails.
+
+Still checked after the inverter exists, to be moved next: `mqtt`/TLS, `evcc`, the solar and consumption providers and unique Fronius addresses.
 
 ### Stage 2 — decide after one release
 
