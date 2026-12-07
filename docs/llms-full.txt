@@ -642,30 +642,33 @@ These expert parameters allow fine-tuning of Batcontrol's behavior. See [Battery
 
 ## Configuration check at startup (with 0.11.1)
 
-The first thing batcontrol does at startup is to check `time_resolution_minutes`, `timezone`, `battery_control`, `battery_control_expert` and `peak_shaving`. It reports all findings at once in the log, with the prefix `[Config]`. This is part of moving the configuration to typed models ([plan](https://mastr.github.io/batcontrol/development/pydantic-config-migration/index.md)); the other sections are still checked where they are used.
+The first thing batcontrol does at startup is to check `time_resolution_minutes`, `timezone`, `battery_control`, `battery_control_expert`, `peak_shaving`, `inverter` and, if enabled, `mqtt` and `evcc`. It reports all findings at once in the log, with the prefix `[Config]`. The tariff, solar and consumption forecast settings are checked right after that, when the providers are created; this also happens before batcontrol connects to the inverter. The check is part of moving the configuration to typed models ([plan](https://mastr.github.io/batcontrol/development/pydantic-config-migration/index.md)).
 
 **Warnings** - the value is used as before, but it is very likely wrong:
 
-| Key                                                | Warning when                                                           | Typical cause                                                                                   |
-| -------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `always_allow_discharge_limit`                     | above 1                                                                | `90` instead of `0.90` - Always-Allow would never trigger (0 and below stop startup, see below) |
-| `max_charging_from_grid_limit`                     | outside 0..1                                                           | `80` instead of `0.80`                                                                          |
-| `min_price_difference`, `min_price_difference_rel` | below 0                                                                |                                                                                                 |
-| `min_recharge_amount`                              | below 0                                                                |                                                                                                 |
-| `battery_control_expert.round_price_digits`        | below 0                                                                | a negative value rounds every price to 0, so no grid charging happens                           |
-| `battery_control_expert.production_offset_percent` | above 2.0                                                              | `80` instead of `0.8`; MQTT and the API accept only 0..2                                        |
-| inverter `max_soc`                                 | below `always_allow_discharge_limit` (not checked for `1.0` and above) | the battery never reaches the SoC above which discharging is always allowed                     |
-| any key the two sections do not know               | always                                                                 | a typo, e.g. `production_ofset_percent`, which batcontrol would otherwise ignore silently       |
+| Key                                                                | Warning when                                                           | Typical cause                                                                                   |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `always_allow_discharge_limit`                                     | above 1                                                                | `90` instead of `0.90` - Always-Allow would never trigger (0 and below stop startup, see below) |
+| `max_charging_from_grid_limit`                                     | outside 0..1                                                           | `80` instead of `0.80`                                                                          |
+| `min_price_difference`, `min_price_difference_rel`                 | below 0                                                                |                                                                                                 |
+| `min_recharge_amount`                                              | below 0                                                                |                                                                                                 |
+| `battery_control_expert.round_price_digits`                        | below 0                                                                | a negative value rounds every price to 0, so no grid charging happens                           |
+| `battery_control_expert.production_offset_percent`                 | above 2.0                                                              | `80` instead of `0.8`; MQTT and the API accept only 0..2                                        |
+| inverter `max_soc`                                                 | below `always_allow_discharge_limit` (not checked for `1.0` and above) | the battery never reaches the SoC above which discharging is always allowed                     |
+| inverter numbers, e.g. `max_pv_charge_rate`                        | `true` or `false`                                                      | it is used as 1 or 0                                                                            |
+| inverter `max_pv_charge_rate` in a list of inverters               | not a number, after an inverter without a limit                        | the value is not used, because the whole group has no limit                                     |
+| `evcc` topics                                                      | empty, or a wildcard in the wrong place                                | batcontrol runs, but receives nothing from evcc                                                 |
+| any key `battery_control` and `battery_control_expert` do not know | always                                                                 | a typo, e.g. `production_ofset_percent`, which batcontrol would otherwise ignore silently       |
 
-The ranges are the same ones that the MQTT/API setters already enforce.
+The ranges of `battery_control` and `battery_control_expert` are the same ones that the MQTT/API setters already enforce.
 
-**Numbers given as text** are accepted: `"0.05"` (in quotes) or `" 60 "` is used as the number. The Home Assistant add-on delivers some numbers that way. This applies to all numeric keys of both sections and needs no action; it is not reported.
+**Numbers given as text** are accepted: `"0.05"` (in quotes) or `" 60 "` is used as the number. The Home Assistant add-on delivers some numbers that way. This applies to all numeric keys of `battery_control`, `battery_control_expert` and `peak_shaving` and to the charge rates, `capacity`, `min_soc`, `max_soc`, `outage_tolerance_minutes`, `cache_ttl` and the Modbus settings (`port`, `unit_id`, `meter_unit_id`, `revert_seconds`) of the inverter. It needs no action and is not reported.
 
 **Errors** - values batcontrol cannot use, for example a text that is not a number such as `"abc"` or `"0,05"` for `min_price_difference`, or an empty value. Batcontrol starts with them, but fails later in the control cycle.
 
 **Always stops startup**, independent of the mode below. Batcontrol logs the reason (level `CRITICAL`, prefix `[Config]`) and exits with code 1 before it connects to the inverter, so the inverter settings stay untouched:
 
-- Values batcontrol cannot start with, for example `min_grid_charge_soc: 55` instead of `0.55`, `round_price_digits: four`, `peak_shaving.allow_full_battery_after: 24` or an unknown `timezone`. They stopped batcontrol before as well, but some of them only after the inverter settings had been changed.
+- Values batcontrol cannot start with, for example `min_grid_charge_soc: 55` instead of `0.55`, `round_price_digits: four`, `peak_shaving.allow_full_battery_after: 24`, an unknown `timezone` or inverter type, two Fronius entries with the same address, `tls: true` for `mqtt` without a usable `cafile`, or a `password` that is a number (put it in quotes: `"12345"`). They stopped batcontrol before as well, but some of them only after the inverter settings had been changed.
 - `always_allow_discharge_limit` of `0` or below (e.g. `-0.1`, also given as text). With it discharging is always allowed and the price based control never runs. `false` counts as `0` here. The MQTT/API setter rejects `0` as well and keeps the current value.
 
 The environment variable `BATCONTROL_CONFIG_VALIDATION` controls how errors are handled:
@@ -2831,7 +2834,7 @@ battery_control_expert:
   market_price_refresh_time: "12:30"
 ```
 
-- The value is a time of day as `"HH:MM"` in **UTC**, not in your local time zone.
+- The value is a time of day as `"HH:MM"` in **UTC**, not in your local time zone. `"7:05"` is used as `"07:05"`.
 - The value is validated at startup. An invalid value (for example `"25:00"` or `"12.30"`) aborts startup with a `ValueError`.
 - When the refresh runs, batcontrol logs `Hard price refresh at HH:MM UTC - fetching fresh market prices`.
 
@@ -8476,7 +8479,7 @@ Today each consumer copes on its own (`core.py` for `time_resolution_minutes`, `
 
 **Policy, binding for every section of the migration: a numeric string is a number.** `"0.05"`, `" 5 "` and `"60"` are accepted and coerced to the field's number type, in `warn` and `strict` mode alike, without a warning (a debug log line at most). Only a string that is not a number (`"abc"`, `"0,05"`, `"nan"`) stays an error naming the key. An empty string `""` is an error only for a field that must hold a number (all numeric fields of stage 1: an empty value replaces the default the core would use); for an optional field, quirk 5 (`EmptyStrNone`, a cleared add-on field) decides and `""` means "not set". Coercion only makes more configurations work, so the guard rail holds. As long as a section's consumers still read the dict, the coerced value is **written back into the dict** (the existing key only, never a new one), so the code after the validation reads numbers too. Booleans are not covered by this rule: `"true"` stays a string for a numeric field, and for a boolean field the existing `parse_bool_config` decides.
 
-Stage 1 implements this for `battery_control` and `battery_control_expert` (`coerce_numeric_strings()` in `config/battery_control.py`); later sections reuse it through `normalize.py`.
+Implemented for `battery_control`, `battery_control_expert`, `peak_shaving` and the rates, capacity, SoC limits, Modbus settings and `cache_ttl` of `inverter` (`coerce_numeric_strings()` in `config/battery_control.py`); later sections reuse it through `normalize.py`.
 
 ### Normalisation layer
 
@@ -8613,12 +8616,13 @@ The draft proposed nine pull requests that build the whole infrastructure (corpu
 
 Stage 1 only logged values that the core rejects later in `__init__`. Several of those checks run after `create_inverters()`, so batcontrol stopped with a traceback and left the inverter changed. `validate_config()` (`config/validation.py`) is now the single entry point and the first step of `Batcontrol.__init__`:
 
-- It covers `time_resolution_minutes`, `timezone`, `battery_control`, `battery_control_expert` and `peak_shaving`, and reports all findings at once.
-- **Fatal** (stops in every mode): what the core cannot start with. The check uses the core's own parsers, so the guard rail holds. A test starts the core without the validation for every fatal case and expects it to fail as well.
+- It covers `time_resolution_minutes`, `timezone`, `battery_control`, `battery_control_expert`, `peak_shaving`, `inverter` and, if enabled, `mqtt` and `evcc` (without connecting), and reports all findings at once. Apart from the two sections of stage 1 these are not Pydantic models yet, the checks live next to the code that reads the section (`Inverter.config_errors()`, `mqtt_config_errors()`, `evcc_config_errors()`).
+- **Fatal** (stops in every mode): what the core cannot start with. The check uses the core's own parsers or mirrors what the consumer accepts, so the guard rail holds. A test starts the core without the validation and expects it to fail as well. The exceptions are values that only fail once a device or broker answers (credentials, a blank host name).
+- **Warning** for values that look wrong, but start today: a boolean as an inverter number, an `evcc` topic that cannot be subscribed to, a `max_pv_charge_rate` the core never reads.
 - **Error** (stops only in `strict`): the keys in `NOT_PARSED_AT_STARTUP`, which start and fail in the control cycle. `max_charging_from_grid_limit` is fatal if `min_grid_charge_soc` is set, because the core compares the two at startup.
-- The core keeps its own parsing. It needs the parsed values, and it is the fallback if the validation itself fails.
+- The core keeps its own parsing. It needs the parsed values, and it is the fallback if the validation itself fails. In `warn` mode a check that raises is left out on its own, the findings of the other checks still count.
 
-Still checked after the inverter exists, to be moved next: `mqtt`/TLS, `evcc`, the solar and consumption providers and unique Fronius addresses.
+The tariff, solar and consumption providers check their own sections, some of them by connecting to their source. `Batcontrol.__init__` therefore creates all providers before the inverter. The connections to the MQTT and evcc brokers still come after the inverter; if one fails, the core restores the inverter settings before it stops.
 
 ### Stage 2 — decide after one release
 

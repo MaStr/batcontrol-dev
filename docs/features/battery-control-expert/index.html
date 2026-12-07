@@ -1696,7 +1696,7 @@ In optimal conditions, your system might consistently outperform forecasts. A sl
   market_price_refresh_time: "12:30"
 </code></pre></div>
 <ul>
-<li>The value is a time of day as <code>"HH:MM"</code> in <strong>UTC</strong>, not in your local time zone.</li>
+<li>The value is a time of day as <code>"HH:MM"</code> in <strong>UTC</strong>, not in your local time zone. <code>"7:05"</code> is used as <code>"07:05"</code>.</li>
 <li>The value is validated at startup. An invalid value (for example <code>"25:00"</code> or <code>"12.30"</code>) aborts startup with a <code>ValueError</code>.</li>
 <li>When the refresh runs, batcontrol logs <code>Hard price refresh at HH:MM UTC - fetching fresh market prices</code>.</li>
 </ul>
