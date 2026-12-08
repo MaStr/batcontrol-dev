@@ -2504,8 +2504,9 @@ point and the first step of <code>Batcontrol.__init__</code>:</p>
 </ul>
 <p>The tariff, solar and consumption providers check their own sections, some of them by
 connecting to their source. <code>Batcontrol.__init__</code> therefore creates all providers before the
-inverter. The connections to the MQTT and evcc brokers still come after the inverter; if one
-fails, the core restores the inverter settings before it stops.</p>
+inverter. Reading the battery capacity and the connections to the MQTT and evcc brokers still
+come after the inverter; if anything fails there, the core restores the inverter settings
+before it stops (if the inverter can still be reached).</p>
 <h3 id="stage-2-decide-after-one-release">Stage 2 — decide after one release<a class="headerlink" href="#stage-2-decide-after-one-release" title="Permanent link">&para;</a></h3>
 <p>Field reports from stage 1 decide whether the pattern holds. The next sections follow the
 same shape, roughly in order of risk: <code>general</code> (<code>timezone</code>, <code>time_resolution_minutes</code>,

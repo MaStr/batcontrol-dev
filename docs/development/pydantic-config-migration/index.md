@@ -215,7 +215,7 @@ Stage 1 only logged values that the core rejects later in `__init__`. Several of
 - **Error** (stops only in `strict`): the keys in `NOT_PARSED_AT_STARTUP`, which start and fail in the control cycle. `max_charging_from_grid_limit` is fatal if `min_grid_charge_soc` is set, because the core compares the two at startup.
 - The core keeps its own parsing. It needs the parsed values, and it is the fallback if the validation itself fails. In `warn` mode a check that raises is left out on its own, the findings of the other checks still count.
 
-The tariff, solar and consumption providers check their own sections, some of them by connecting to their source. `Batcontrol.__init__` therefore creates all providers before the inverter. The connections to the MQTT and evcc brokers still come after the inverter; if one fails, the core restores the inverter settings before it stops.
+The tariff, solar and consumption providers check their own sections, some of them by connecting to their source. `Batcontrol.__init__` therefore creates all providers before the inverter. Reading the battery capacity and the connections to the MQTT and evcc brokers still come after the inverter; if anything fails there, the core restores the inverter settings before it stops (if the inverter can still be reached).
 
 ### Stage 2 — decide after one release
 

@@ -1998,7 +1998,7 @@ order of several inverters in the config does not mix them up.</p>
 <p>Older versions stored a single shared <code>config/timeofuse_config.json</code> and
 <code>config/battery_config.json</code>. These files are no longer read and can be deleted.</p>
 </div>
-<p>On a clean shutdown, batcontrol restores the original settings. The two backup files behave differently:</p>
+<p>On a clean shutdown, batcontrol restores the original settings. It also tries to if startup fails after the inverter was set up, for example because the MQTT broker is not reachable. If the inverter itself cannot be reached for the restore, batcontrol logs an <code>ERROR</code> (see below). The two backup files behave differently:</p>
 <ul>
 <li><strong><code>timeofuse_config_&lt;id&gt;.json</code></strong> is read from disk and used for the time-of-use restore. If the file was preserved after a crash, the original time-of-use schedule is correctly restored on the next clean shutdown.</li>
 <li><strong><code>battery_config_&lt;id&gt;.json</code></strong> is written as a reference, but the battery restore uses the settings fetched live from the inverter at startup — the file is not read back. If batcontrol crashed and the inverter still holds batcontrol-modified settings, the live fetch captures those modified settings, so battery settings are not automatically restored to the original pre-crash state. The file can be inspected manually to see what the original settings were.</li>
