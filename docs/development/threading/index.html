@@ -1481,6 +1481,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Why MQTT commands run on their own thread">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#expiring-the-evcc-state" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Expiring the evcc state
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1594,6 +1611,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Why MQTT commands run on their own thread">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#expiring-the-evcc-state" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Expiring the evcc state
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1753,6 +1787,15 @@ of 60 s; a network thread blocked for more than about 90 s sends no ping, and
 the broker may drop the evcc connection. paho reconnects, resubscribes, and
 evcc's retained topics restore the state; the evcc block reaches the inverter
 only after the wait.</p>
+<h3 id="expiring-the-evcc-state">Expiring the evcc state<a class="headerlink" href="#expiring-the-evcc-state" title="Permanent link">&para;</a></h3>
+<p>A <code>charging</code> or <code>connected</code> that evcc no longer repeats is dropped by the
+control cycle (<code>EvccApi.expire_unconfirmed()</code>), not by a thread of its own.
+<code>EvccApi</code> has a lock, <code>_state_lock</code>, which the network thread holds while it
+handles a message - also while that message waits for the control lock. The
+cycle already holds the control lock, so it only <strong>tries</strong> to get
+<code>_state_lock</code> and skips the check if a message is being handled. Waiting there
+would be a deadlock. The cycle then clears <code>discharge_blocked</code> without an
+inverter command and decides the mode itself.</p>
 <h2 id="rules-for-new-code">Rules for new code<a class="headerlink" href="#rules-for-new-code" title="Permanent link">&para;</a></h2>
 <ul>
 <li>A new external entry point that changes control state or calls the inverter

@@ -275,6 +275,7 @@ When an EV charger is managed by [evcc](https://mastr.github.io/batcontrol/integ
 - **EV actively charging** (`charging=true`): peak shaving is disabled because the EV is already consuming excess PV energy.
 - **EV connected in PV-surplus mode** (`connected=true` AND `mode` is one of `pv`, `minpv`, `smart`): peak shaving is disabled because evcc will naturally absorb surplus PV once its threshold is reached.
 - **EV disconnects or mode changes**: peak shaving is automatically re-enabled.
+- **evcc stops sending updates**: after 10 minutes without an update peak shaving is re-enabled, see [evcc connection](https://mastr.github.io/batcontrol/integrations/evcc-connection/#when-evcc-stops-sending-updates).
 
 ## Home Assistant Auto-Discovery
 

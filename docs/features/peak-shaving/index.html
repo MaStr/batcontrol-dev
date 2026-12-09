@@ -2497,6 +2497,7 @@ where it matters, and the example day reaches zero curtailment.</p>
 <li><strong>EV actively charging</strong> (<code>charging=true</code>): peak shaving is disabled because the EV is already consuming excess PV energy.</li>
 <li><strong>EV connected in PV-surplus mode</strong> (<code>connected=true</code> AND <code>mode</code> is one of <code>pv</code>, <code>minpv</code>, <code>smart</code>): peak shaving is disabled because evcc will naturally absorb surplus PV once its threshold is reached.</li>
 <li><strong>EV disconnects or mode changes</strong>: peak shaving is automatically re-enabled.</li>
+<li><strong>evcc stops sending updates</strong>: after 10 minutes without an update peak shaving is re-enabled, see <a href="../../integrations/evcc-connection/#when-evcc-stops-sending-updates">evcc connection</a>.</li>
 </ul>
 <h2 id="home-assistant-auto-discovery">Home Assistant Auto-Discovery<a class="headerlink" href="#home-assistant-auto-discovery" title="Permanent link">&para;</a></h2>
 <p>When MQTT auto-discovery is enabled, the following Home Assistant entities are created automatically:</p>

@@ -44,6 +44,10 @@ paho runs every message callback on its single network thread. If an `api_set_*`
 
 evcc callbacks run directly on the evcc client's network thread and block it while a cycle holds the lock. That is safe because the cycle never waits for the evcc client - it only reads the evcc state attributes. The lock can be held long in two situations: a failing inverter (see above) and the first cycle with an MQTT inverter, while `get_SOC()` waits up to 180 s for the first SOC message. evcc is started in `Batcontrol.__init__`, before the first cycle, so its retained messages arrive right then and the evcc network thread waits for the lock until the SOC arrives. The evcc client uses paho's default keepalive of 60 s; a network thread blocked for more than about 90 s sends no ping, and the broker may drop the evcc connection. paho reconnects, resubscribes, and evcc's retained topics restore the state; the evcc block reaches the inverter only after the wait.
 
+### Expiring the evcc state
+
+A `charging` or `connected` that evcc no longer repeats is dropped by the control cycle (`EvccApi.expire_unconfirmed()`), not by a thread of its own. `EvccApi` has a lock, `_state_lock`, which the network thread holds while it handles a message - also while that message waits for the control lock. The cycle already holds the control lock, so it only **tries** to get `_state_lock` and skips the check if a message is being handled. Waiting there would be a deadlock. The cycle then clears `discharge_blocked` without an inverter command and decides the mode itself.
+
 ## Rules for new code
 
 - A new external entry point that changes control state or calls the inverter gets `@_serialized`. A new MQTT set topic needs nothing extra: it runs on the command worker under the lock.
