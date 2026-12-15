@@ -2163,11 +2163,12 @@ must be JSON integers (a <code>1.0</code> breaks evcc's decoder) and a 200 respo
 <li><code>status</code> is always <code>Feasible</code>; no <code>/optimize/explain</code> from the decision trace (it answers 503
   like an unconfigured upstream).</li>
 <li>The <code>LogicContext</code> is built once at startup from <code>evcc_optimizer.yaml</code>
-  (<code>EvoptConfig.logic_context()</code>), with <code>logic/parameters.py</code>. The core is unchanged: it neither
-  starts the optimizer nor publishes a context, and it keeps its own parsing of the same keys
-  (the refactor of <code>core.py</code> onto that module was dropped when the branch was rebased onto the
-  Pydantic config work). A change to the parsing or a default in <code>core.py</code> goes into
-  <code>logic/parameters.py</code> as well.</li>
+  (<code>EvoptConfig.logic_context()</code>), with <code>logic/parameters.py</code>. The core neither starts the
+  optimizer nor publishes a context, but it parses the logic sections with the same module
+  (#554), so the optimizer reads every key and default like the control loop. The one intended
+  difference, the <code>max_forecast_hours</code> default (24 h in the loop, unlimited here), is a parameter
+  of <code>parse_logic_settings()</code>. <code>tests/batcontrol/logic/test_parameters_parity.py</code> builds both from
+  the same configs and compares the <code>CalculationParameters</code> and <code>CommonLogic</code> values.</li>
 <li>The logic sections are checked with batcontrol's startup validation (<code>batcontrol.config</code>:
   <code>coerce_numeric_strings</code>, <code>check_battery_control</code>); fatal findings and errors stop the start,
   warnings are logged. The isolated logic instance gets its private <code>CommonLogic</code> through the
@@ -2615,8 +2616,8 @@ the battery" runs that program next to batcontrol with <code>ignore_charge_from_
 <ul>
 <li>Extract the parameter construction from <code>core.py</code> (constructor block reading
   <code>battery_control*</code>, and the <code>CalculationParameters(...)</code> call in the cycle) into one shared
-  builder, e.g. <code>logic/parameters.py</code>, used by core and <code>evopt</code>. (Done for <code>evopt</code> only;
-  <code>core.py</code> keeps its own parsing.)</li>
+  builder, e.g. <code>logic/parameters.py</code>, used by core and <code>evopt</code>. (Done for <code>evopt</code> in #540,
+  <code>core.py</code> followed in #554.)</li>
 <li><code>Logic.create_logic()</code> (<code>logic/logic.py</code>), <code>CommonLogic.get_instance()</code>,
   <code>PeakShavingConfig.from_config</code>, <code>GridChargeTargetConfig</code>, <code>parse_logic_expert_settings</code>,
   <code>interval_utils</code> for resampling.</li>
@@ -2669,7 +2670,7 @@ mirror; only the page under <code>docs/integrations/</code>.</p>
 <h2 id="implementation-steps-done">Implementation steps (done)<a class="headerlink" href="#implementation-steps-done" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Settle the maintainer decisions: G1 approach, G8 POST endpoint, G9 config keys.</li>
-<li>Parameter builder <code>logic/parameters.py</code> for <code>evopt</code> (<code>core.py</code> keeps its own parsing).</li>
+<li>Parameter builder <code>logic/parameters.py</code> for <code>evopt</code> (<code>core.py</code> moved onto it in #554).</li>
 <li><code>evopt/models.py</code> with tests against the upstream examples (<code>openapi.yaml</code>, <code>test_cases/</code>)
    and the three live requests above (anonymised fixtures).</li>
 <li>Mapping + simulation for the home battery only; first working endpoint (embedded mode).</li>

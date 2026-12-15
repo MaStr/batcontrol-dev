@@ -177,7 +177,7 @@ The draft proposed nine pull requests that build the whole infrastructure (corpu
 
 - **Stopping messages are logged before the raise.** Every message that stops startup is logged at `CRITICAL` with the `[Config]` prefix, so it reaches the logfile, then `ConfigValidationError` (a `ValueError`) is raised. `__main__` catches it and exits with code 1 without a traceback. When startup stops, the other errors are logged without the `warn` hint "not stopping here".
 
-- **No change to the accesses.** The models only validate; the core keeps reading the dict exactly as before. Defaults in the models mirror the `.get()` defaults of the core.
+- **No change to the accesses.** The models only validate; the core keeps reading the dict exactly as before. Defaults in the models mirror the defaults of the core (since #554 the `DEFAULT_*` constants in `logic/parameters.py`, which parses the logic sections).
 
 - **New limits are warnings only**, using the ranges the MQTT/API setters already apply:
 
@@ -213,7 +213,7 @@ Stage 1 only logged values that the core rejects later in `__init__`. Several of
 - **Fatal** (stops in every mode): what the core cannot start with. The check uses the core's own parsers or mirrors what the consumer accepts, so the guard rail holds. A test starts the core without the validation and expects it to fail as well. The exceptions are values that only fail once a device or broker answers (credentials, a blank host name).
 - **Warning** for values that look wrong, but start today: a boolean as an inverter number, an `evcc` topic that cannot be subscribed to, a `max_pv_charge_rate` the core never reads.
 - **Error** (stops only in `strict`): the keys in `NOT_PARSED_AT_STARTUP`, which start and fail in the control cycle. `max_charging_from_grid_limit` is fatal if `min_grid_charge_soc` is set, because the core compares the two at startup.
-- The core keeps its own parsing. It needs the parsed values, and it is the fallback if the validation itself fails. In `warn` mode a check that raises is left out on its own, the findings of the other checks still count.
+- The core keeps its own parsing (for the logic sections `logic/parameters.py`, shared with the evcc optimizer since #554). It needs the parsed values, and it is the fallback if the validation itself fails. In `warn` mode a check that raises is left out on its own, the findings of the other checks still count.
 
 The tariff, solar and consumption providers check their own sections, some of them by connecting to their source. `Batcontrol.__init__` therefore creates all providers before the inverter. Reading the battery capacity and the connections to the MQTT and evcc brokers still come after the inverter; if anything fails there, the core restores the inverter settings before it stops (if the inverter can still be reached).
 
