@@ -75,6 +75,10 @@ Then start the container:
 docker compose up -d
 ```
 
+### evcc optimizer image
+
+The **experimental** evcc optimizer API is not part of this image. It has its own image, `mastr950/batcontrol-evcc-optimizer`, see [evcc Optimizer](https://mastr.github.io/batcontrol/integrations/evcc-optimizer/#docker).
+
 ### Dashboard and API
 
 batcontrol can serve a read-only [dashboard](https://mastr.github.io/batcontrol/features/dashboard/index.md) and [HTTP API](https://mastr.github.io/batcontrol/integrations/rest-api/index.md) on port 8080. It is off by default; to use it, set this in `batcontrol_config.yaml`:

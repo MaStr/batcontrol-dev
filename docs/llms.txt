@@ -38,6 +38,7 @@ across the day using forecasts, and works with both dynamic and static tariffs.
 ## Integrations
 
 - [REST API](https://mastr.github.io/batcontrol/integrations/rest-api/index.md): Read-only HTTP API, conventions, authentication and the OpenAPI reference
+- [evcc Optimizer](https://mastr.github.io/batcontrol/integrations/evcc-optimizer/index.md): Experimental. Separate program python -m batcontrol.evopt serving evcc's optimizer API, own config file, evcc setup and limits
 - [MCP Server](https://mastr.github.io/batcontrol/integrations/mcp-server/index.md): MCP server for AI assistants, tools and client setup
 - [MQTT API](https://mastr.github.io/batcontrol/integrations/mqtt-api/index.md): MQTT state publishing, runtime overrides, and Home Assistant auto-discovery
 - [MQTT Inverter](https://mastr.github.io/batcontrol/integrations/mqtt-inverter/index.md): Integrating any battery system via MQTT bridge
@@ -55,4 +56,5 @@ across the day using forecasts, and works with both dynamic and static tariffs.
 - [MCP Evaluation](https://mastr.github.io/batcontrol/development/mcp-evaluation/index.md): Questions for checking the MCP tools against real use
 - [Pydantic Config Migration](https://mastr.github.io/batcontrol/development/pydantic-config-migration/index.md): Plan for moving the configuration to Pydantic models, section by section
 - [Threading and Control Lock](https://mastr.github.io/batcontrol/development/threading/index.md): Threading model, the control lock and how external commands are serialized
+- [evcc Optimizer Plan](https://mastr.github.io/batcontrol/development/evcc-optimizer-plan/index.md): Plan for serving the evcc optimizer API with the batcontrol logic
 

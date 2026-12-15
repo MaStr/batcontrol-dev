@@ -942,6 +942,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../evcc-optimizer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc Optimizer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../mcp-server/" class="md-nav__link">
         
   
@@ -1827,6 +1855,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/evcc-optimizer-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc Optimizer Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2345,6 +2401,13 @@
 <li><code>evcc/loadpoints/2/charging</code> (for loadpoint 2)</li>
 <li>Add more loadpoints as needed for your setup</li>
 </ul>
+<div class="admonition tip">
+<p class="admonition-title">evcc can also ask batcontrol for its plan</p>
+<p>Besides this MQTT connection, a separate program from the batcontrol package
+(<code>python -m batcontrol.evopt</code>, with its own configuration file) can serve evcc's optimizer
+API, so evcc's plan shows what the battery logic will do. This is experimental. See
+<a href="../evcc-optimizer/">evcc Optimizer</a>.</p>
+</div>
 <h2 id="advanced-configuration">Advanced Configuration<a class="headerlink" href="#advanced-configuration" title="Permanent link">&para;</a></h2>
 <h3 id="authentication">Authentication<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><span class="nt">evcc</span><span class="p">:</span>

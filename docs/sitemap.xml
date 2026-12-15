@@ -41,6 +41,10 @@
          <lastmod>2026-12-15</lastmod>
     </url>
     <url>
+         <loc>https://mastr.github.io/batcontrol/development/evcc-optimizer-plan/</loc>
+         <lastmod>2026-12-15</lastmod>
+    </url>
+    <url>
          <loc>https://mastr.github.io/batcontrol/development/frontend-build/</loc>
          <lastmod>2026-12-15</lastmod>
     </url>
@@ -98,6 +102,10 @@
     </url>
     <url>
          <loc>https://mastr.github.io/batcontrol/integrations/evcc-connection/</loc>
+         <lastmod>2026-12-15</lastmod>
+    </url>
+    <url>
+         <loc>https://mastr.github.io/batcontrol/integrations/evcc-optimizer/</loc>
          <lastmod>2026-12-15</lastmod>
     </url>
     <url>
