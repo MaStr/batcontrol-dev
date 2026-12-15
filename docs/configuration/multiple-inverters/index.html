@@ -2111,6 +2111,11 @@ is applied <strong>per inverter</strong>, so <code>enable_resilient_wrapper</cod
 unreachable, that inverter's wrapper reports the outage and batcontrol skips the
 control cycle — it does not keep controlling the remaining batteries on a partial
 picture, because the aggregated SoC would be wrong.</p>
+<p>A member that answers but refuses a request (for a Fronius Modbus inverter a
+Modbus exception, e.g. with "Allow Control" off) also makes batcontrol skip the
+cycle, but this never counts as an outage and does not terminate batcontrol.
+Until the refusal is fixed, the other members keep their last mode; see
+<a href="../inverter-configuration/#refused-requests-modbus-exceptions">Refused requests</a>.</p>
 <p><code>refresh_api_values</code> (MQTT publishing) and <code>shutdown</code> are best-effort: a failing
 inverter is logged and the remaining ones are still served. A failed MQTT refresh
 only shows up in the debug log. A failed <code>shutdown</code> is logged as an <code>ERROR</code> naming
