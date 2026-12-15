@@ -695,6 +695,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#revert-timer-revert_seconds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revert timer (revert_seconds)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#charge-rate-and-wchamax" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1890,6 +1901,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#revert-timer-revert_seconds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revert timer (revert_seconds)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#charge-rate-and-wchamax" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2109,8 +2131,16 @@ order of several inverters in the config does not mix them up.</p>
 <span class="w">  </span><span class="nt">max_grid_charge_rate</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5000</span><span class="w">  </span><span class="c1"># Required: maximum grid charge rate in W</span>
 <span class="w">  </span><span class="nt">min_soc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span><span class="w">                  </span><span class="c1"># Optional, default: 5</span>
 <span class="w">  </span><span class="nt">max_soc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span><span class="w">                </span><span class="c1"># Optional, default: 100</span>
-<span class="w">  </span><span class="nt">revert_seconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span><span class="w">           </span><span class="c1"># Optional, default: 0</span>
+<span class="w">  </span><span class="nt">revert_seconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span><span class="w">           </span><span class="c1"># Optional, 0..28800 s, default: 0</span>
 </code></pre></div>
+<h3 id="revert-timer-revert_seconds">Revert timer (<code>revert_seconds</code>)<a class="headerlink" href="#revert-timer-revert_seconds" title="Permanent link">&para;</a></h3>
+<p><code>revert_seconds</code> is written to the inverter's revert timer (<code>InOutWRte_RvrtTms</code>, SunSpec model 124) together with every force-charge, avoid-discharge and charge-limit command. When the timer runs out, the inverter drops batcontrol's charge/discharge limits and returns to its normal behaviour.</p>
+<p>The inverter restarts the timer with every Modbus message it receives. As long as batcontrol talks to the inverter more often than every <code>revert_seconds</code>, the timer never runs out; it only takes effect when batcontrol stops, crashes or loses the connection. It is a safety net for that case, not a way to time a mode. A value below the evaluation interval (3 minutes) lets the limits drop between two cycles.</p>
+<ul>
+<li><code>0</code> (default) disables the timer: the limits stay active until batcontrol changes them.</li>
+<li>Allowed range: <code>0</code> to <code>28800</code> seconds (8 hours), as a whole number. The inverter rejects larger values, so batcontrol refuses to start with a value outside this range and names the key in the error.</li>
+</ul>
+<p>If you set it, choose a value well above the evaluation interval (for example <code>900</code> or more), so a short network hiccup does not reset the limits.</p>
 <h3 id="charge-rate-and-wchamax">Charge rate and <code>WChaMax</code><a class="headerlink" href="#charge-rate-and-wchamax" title="Permanent link">&para;</a></h3>
 <p>The inverter takes charge and discharge limits as a percentage (<code>InWRte</code>/<code>OutWRte</code>, SunSpec model 124). 100 % is the maximum charge rate the inverter reports itself (<code>WChaMax</code>), not <code>max_grid_charge_rate</code>. batcontrol reads <code>WChaMax</code> with every storage status read and converts the requested rate in watts against it.</p>
 <p><code>max_grid_charge_rate</code> is only batcontrol's own upper limit: a requested rate above it is capped before the conversion. You can set it lower than <code>WChaMax</code> to charge more slowly than the hardware allows. If it is set higher than <code>WChaMax</code>, batcontrol logs a warning and the inverter limit applies.</p>
