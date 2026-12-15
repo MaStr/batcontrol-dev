@@ -728,6 +728,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#grid-charging-setting-chagriset" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Grid charging setting (ChaGriSet)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#command-read-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Command read-back
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#sunspec-model-type" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1956,6 +1978,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#grid-charging-setting-chagriset" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Grid charging setting (ChaGriSet)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#command-read-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Command read-back
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#sunspec-model-type" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2197,6 +2241,27 @@ order of several inverters in the config does not mix them up.</p>
 <li><strong>State of charge</strong> (<code>ChaState</code> or its scale factor): the read is treated like a refused request - the control cycle is skipped and the log names the missing SoC, but it does not count as an outage (see <a href="#refused-requests-modbus-exceptions">Refused requests</a>). Before the first successful command after startup it stops batcontrol like any other error. Without this check, 0xFFFF would be read as a SoC of 655.35 %.</li>
 <li><strong>Minimum reserve</strong> (<code>MinRsvPct</code>, scaled with its own scale factor <code>MinRsvPct_SF</code>), charge status, rates, revert timer and grid charging flag are reported as unknown (<code>None</code>).</li>
 <li><strong><code>WChaMax</code></strong>: see above, the conversion falls back to <code>max_grid_charge_rate</code>.</li>
+</ul>
+<h3 id="grid-charging-setting-chagriset">Grid charging setting (<code>ChaGriSet</code>)<a class="headerlink" href="#grid-charging-setting-chagriset" title="Permanent link">&para;</a></h3>
+<p>Force charge sets <code>ChaGriSet</code> (SunSpec model 124) to <code>1</code>, which allows the inverter to charge the battery from the grid. batcontrol remembers the value it finds with the first storage read after startup, before it changes the register itself, and logs it:</p>
+<div class="highlight"><pre><span></span><code>Fronius Modbus ChaGriSet (grid charging) found at startup: 0; restored by allow-discharge and at shutdown
+</code></pre></div>
+<ul>
+<li><strong>Allow-discharge</strong> (automatic mode) and <strong>shutdown</strong> write that value back, once after each force charge. Avoid-discharge and the charge limit leave <code>ChaGriSet</code> as it is, so after a force charge it stays <code>1</code> until the next allow-discharge.</li>
+<li>If the value found at startup was already <code>1</code>, nothing has to be restored and batcontrol does not write <code>ChaGriSet</code> again.</li>
+<li>If no storage read succeeded before the first force charge, the startup value is unknown. batcontrol then never guesses a value: allow-discharge and shutdown leave <code>ChaGriSet</code> at <code>1</code> and batcontrol logs a warning once (<code>ChaGriSet was not read before batcontrol enabled grid charging; it cannot be restored ...</code>). Check the grid charging setting in the inverter web UI in that case.</li>
+<li>batcontrol restores the value it found at its own startup. If batcontrol crashed after a force charge, the next start finds <code>1</code> and keeps it; set it back in the inverter web UI if grid charging should stay disabled.</li>
+</ul>
+<h3 id="command-read-back">Command read-back<a class="headerlink" href="#command-read-back" title="Permanent link">&para;</a></h3>
+<p>The inverter accepts writes to registers it does not support or ignores without an error, and another Modbus client can overwrite batcontrol's values. batcontrol therefore compares the first storage read after every mode command (in the next control cycle) with the values it wrote - <code>StorCtl_Mod</code>, <code>OutWRte</code>, <code>InWRte</code>, <code>InOutWRte_RvrtTms</code> and <code>ChaGriSet</code> - and logs a warning on a mismatch, for example:</p>
+<div class="highlight"><pre><span></span><code>Fronius Modbus inverter did not apply the force_charge command: StorCtl_Mod=2 written, 0 read. Another tool writing the battery-control registers, or an inverter that ignores the write, can cause this
+</code></pre></div>
+<ul>
+<li>Only a log message results; batcontrol keeps controlling the inverter as before. The API, MQTT and the decision sensor are not affected.</li>
+<li>The same mismatch of the same mode is reported only once. Repeats are logged at debug level until the inverter holds the written values again (logged at info level: <code>inverter applied the ... command</code>) or the mismatch changes.</li>
+<li>Charge and discharge rates are compared as percentages: the written values with the scale factor they were written with, the read values with the scale factor the inverter reports. If <code>InOutWRte_SF</code> changed in between, this shows up as a mismatch.</li>
+<li>A register the inverter reports as "not available" cannot be checked and is skipped.</li>
+<li>The revert timer may count down after the write; any value from 0 up to the written <code>revert_seconds</code> is accepted. If the read happens <code>revert_seconds</code> or more after the command, the inverter may have returned to automatic mode on its own, and the check is skipped.</li>
 </ul>
 <h3 id="sunspec-model-type">SunSpec model type<a class="headerlink" href="#sunspec-model-type" title="Permanent link">&para;</a></h3>
 <p>The inverter web UI offers two SunSpec model types, "float" and "int + SF". They place the battery-control model (124) at different addresses, and the addresses also differ between inverter types. batcontrol therefore reads the list of SunSpec models of the inverter at startup and takes the addresses from there, so both types work without any setting. The log shows the result:</p>
