@@ -3391,6 +3391,15 @@ Under the grid: the reserved energy (with the cap, where it applies), usable ver
 
 The current price, a 24-hour sparkline of hourly means, the cheapest and most expensive hour with their times, the spread, and `GRID_CHARGE Δ` - the price difference a future slot has to beat before batcontrol charges from the grid.
 
+The last line, `EST. SAVINGS 24h`, estimates what batcontrol saves over the [schedule](#schedule-24h). The plan is compared with a **battery without batcontrol**: same state of charge now, same solar, consumption and price forecast, but it always stores solar surplus and always covers the house until it is empty. The savings are the difference in the cost of grid energy.
+
+- Both ways to save count: **charging from the grid** in cheap hours and **holding the battery** for expensive ones. Holding 2 kWh at 0.25 and using them at 0.40 saves 0.30.
+- **Energy already in the battery and solar energy** are there in both cases. Only using them at a better time makes a difference.
+- **Extra energy left in the battery** at the end of the plan is not valued, neither as cost nor as benefit.
+- **Displaced solar**: if a grid charge or a PV charge limit means that less solar is stored in the end, that reduces the savings. The value can be negative.
+
+It is a rough estimate: no charging losses, so the real savings from grid charging are lower, and no feed-in tariff or benefit of peak shaving. It only looks ahead from now and is not a daily total: what has been charged or held before counts as battery content in both cases, so the value drops over the day. It covers the hours the schedule covers: when the forecast ends at midnight, only the hours until then count, and the value changes once the next day-ahead prices arrive. Like the schedule it ignores active interventions and says so.
+
 ### SCHEDULE 24H
 
 What batcontrol is expected to do over the next 24 hours: one box per hour, 25 of them - the current hour plus the next 24, up to the full hour after now + 24 h - with the simulated state of charge as a line above.
@@ -3531,6 +3540,7 @@ Forecast endpoints accept `limit` and `offset` and report `total_count`, `has_mo
 - Recomputed every 15 minutes from the forecast of the last control cycle, starting at the current SoC. Slots of the current hour that are already over keep what was planned for them.
 - An ideal battery: no losses, within MIN_SOC/MAX_SOC.
 - Per slot: `mode` (with `mode_code`, `mode_label`), `soc_start_percent` and `soc_percent`, `battery_energy_wh` (into the battery positive, out of it negative), `grid_charge_energy_wh`, `production_wh` and `consumption_wh`, `charge_rate_w` in mode -1, `charge_limit_w` in mode 8, and `lookahead_hours` - how much forecast is left after the slot. The logic plans less reliably when little is left.
+- `estimated_savings`, in `currency`: what the plan saves compared with a battery without batcontrol, without losses. Extra energy left in the battery at the end is not valued, see [how it is estimated](https://mastr.github.io/batcontrol/features/dashboard/#price).
 - Active interventions are ignored by the plan and listed in `overrides`: `api_mode`, `discharge_block`, `grid_charge_lock`, `evcc_peak_shaving`.
 - 503 `no_data_yet` until the first plan exists, `forecast_expired` once every slot has passed.
 
@@ -3949,25 +3959,25 @@ Drop the `headers` block when no token is configured. With the default `host: 12
 
 All read-only, all reporting values from the last completed control cycle.
 
-| Tool                                      | Answers                                                                                                                                  |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `batcontrol_get_status`                   | Which mode is active, who set it, when the next evaluation is due                                                                        |
-| `batcontrol_get_battery`                  | SoC, capacities, reserved energy, SoC limits                                                                                             |
-| `batcontrol_get_current`                  | Current price together with the SoC                                                                                                      |
-| `batcontrol_get_price_status`             | Cheapest and most expensive slot, rank of the current price, average and spread over the next 24 hours                                   |
-| `batcontrol_get_price_forecast`           | Price per slot in currency/kWh (`unit`, e.g. `EUR/kWh`)                                                                                  |
-| `batcontrol_get_solar_forecast`           | Expected PV production in Wh per slot                                                                                                    |
-| `batcontrol_get_consumption_forecast`     | Expected household consumption in Wh per slot                                                                                            |
-| `batcontrol_get_net_consumption_forecast` | Consumption minus production; negative is surplus                                                                                        |
-| `batcontrol_get_solar`                    | Whether there is solar surplus, and how low the battery gets until PV takes over                                                         |
-| `batcontrol_get_peak_shaving`             | Whether peak shaving ran, was suspended by evcc, and which PV charge limit it set                                                        |
-| `batcontrol_get_schedule`                 | The expected mode and simulated SoC per slot for the next 24 hours: when it charges from the grid, whether the battery lasts the evening |
-| `batcontrol_list_inverters`               | The inverters by id                                                                                                                      |
-| `batcontrol_get_inverter`                 | The values of one inverter                                                                                                               |
-| `batcontrol_get_decision`                 | Why the current mode was chosen, with the decisive rule                                                                                  |
-| `batcontrol_list_decisions`               | Recent decisions from the in-memory journal                                                                                              |
-| `batcontrol_get_config`                   | The thresholds a decision has to be read against                                                                                         |
-| `batcontrol_get_version`                  | Version, runtime, forecast interval, timezone                                                                                            |
+| Tool                                      | Answers                                                                                                                                                                          |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `batcontrol_get_status`                   | Which mode is active, who set it, when the next evaluation is due                                                                                                                |
+| `batcontrol_get_battery`                  | SoC, capacities, reserved energy, SoC limits                                                                                                                                     |
+| `batcontrol_get_current`                  | Current price together with the SoC                                                                                                                                              |
+| `batcontrol_get_price_status`             | Cheapest and most expensive slot, rank of the current price, average and spread over the next 24 hours                                                                           |
+| `batcontrol_get_price_forecast`           | Price per slot in currency/kWh (`unit`, e.g. `EUR/kWh`)                                                                                                                          |
+| `batcontrol_get_solar_forecast`           | Expected PV production in Wh per slot                                                                                                                                            |
+| `batcontrol_get_consumption_forecast`     | Expected household consumption in Wh per slot                                                                                                                                    |
+| `batcontrol_get_net_consumption_forecast` | Consumption minus production; negative is surplus                                                                                                                                |
+| `batcontrol_get_solar`                    | Whether there is solar surplus, and how low the battery gets until PV takes over                                                                                                 |
+| `batcontrol_get_peak_shaving`             | Whether peak shaving ran, was suspended by evcc, and which PV charge limit it set                                                                                                |
+| `batcontrol_get_schedule`                 | The expected mode and simulated SoC per slot for the next 24 hours: when it charges from the grid, whether the battery lasts the evening, and the estimated savings of that plan |
+| `batcontrol_list_inverters`               | The inverters by id                                                                                                                                                              |
+| `batcontrol_get_inverter`                 | The values of one inverter                                                                                                                                                       |
+| `batcontrol_get_decision`                 | Why the current mode was chosen, with the decisive rule                                                                                                                          |
+| `batcontrol_list_decisions`               | Recent decisions from the in-memory journal                                                                                                                                      |
+| `batcontrol_get_config`                   | The thresholds a decision has to be read against                                                                                                                                 |
+| `batcontrol_get_version`                  | Version, runtime, forecast interval, timezone                                                                                                                                    |
 
 Forecast tools default to the next **24 hours** and page for more, so an assistant is not handed several hundred slots it has to pay for. For "when is it cheapest" questions `batcontrol_get_price_status` answers in one small call without any paging.
 
@@ -8601,6 +8611,8 @@ Below that, as text: RESERVED (raw value, plus `-> max. x kWh up to always_allow
 - Current price large, in currency/kWh, from `/api/v1/current`. The currency comes from `current.price.currency` (`utility.currency`); EUR is shown as `€`, any other currency by its ISO code (`0.950 SEK/kWh`).
 - Sparkline over the next 24 h from hourly means, drawn with the block characters `_,.-~=#` equivalents (`U+2581` to `U+2588`), axis labels now / +12h / +24h.
 - MIN 24h and MAX 24h each with their time and **SPREAD 24h = max - min**, all from `/api/v1/price/status`, and **GRID_CHARGE delta = `min_dynamic_price_difference`**.
+- **EST. SAVINGS 24h** as the last line, below GRID_CHARGE: `estimated_savings` from `/api/v1/schedule`, computed in `schedule_simulation._estimate_savings` against a battery that is always in mode
+- Hidden without a plan, with a note while `overrides` is not empty. Not on MQTT, like the rest of `/schedule`.
 
 ### SCHEDULE 24H
 
@@ -8814,25 +8826,25 @@ The fallback is deliberate: securing the API must never silently leave MCP wide 
 
 ### The tools
 
-| Tool                                      | Answers                                                                   | Paged |
-| ----------------------------------------- | ------------------------------------------------------------------------- | ----- |
-| `batcontrol_get_status`                   | Which mode is active, who set it, when the next evaluation is due         | -     |
-| `batcontrol_get_battery`                  | SoC, capacities, reserved energy (raw and capped), SoC limits             | -     |
-| `batcontrol_get_current`                  | Current price together with SoC, in one call                              | -     |
-| `batcontrol_get_price_status`             | Cheapest/most expensive slot, rank, average and spread over the next 24 h | -     |
-| `batcontrol_get_price_forecast`           | Price per slot in currency/kWh (`unit`)                                   | yes   |
-| `batcontrol_get_solar_forecast`           | Expected PV production in Wh per slot                                     | yes   |
-| `batcontrol_get_consumption_forecast`     | Expected consumption in Wh per slot                                       | yes   |
-| `batcontrol_get_net_consumption_forecast` | Consumption minus production; negative = surplus                          | yes   |
-| `batcontrol_get_solar`                    | Solar surplus indicators derived from the forecast                        | -     |
-| `batcontrol_get_peak_shaving`             | Whether peak shaving ran, evcc suspension, resulting PV limit             | -     |
-| `batcontrol_get_schedule`                 | Expected mode and simulated SoC per slot for the next 24 h                | -     |
-| `batcontrol_list_inverters`               | The inverters by id                                                       | -     |
-| `batcontrol_get_inverter`                 | The values of one inverter                                                | -     |
-| `batcontrol_get_decision`                 | Why the current mode was chosen, with the decisive rule                   | -     |
-| `batcontrol_list_decisions`               | Recent decisions from the journal                                         | yes   |
-| `batcontrol_get_config`                   | The thresholds a decision has to be read against                          | -     |
-| `batcontrol_get_version`                  | Version, runtime, forecast interval, timezone                             | -     |
+| Tool                                      | Answers                                                                                   | Paged |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------- | ----- |
+| `batcontrol_get_status`                   | Which mode is active, who set it, when the next evaluation is due                         | -     |
+| `batcontrol_get_battery`                  | SoC, capacities, reserved energy (raw and capped), SoC limits                             | -     |
+| `batcontrol_get_current`                  | Current price together with SoC, in one call                                              | -     |
+| `batcontrol_get_price_status`             | Cheapest/most expensive slot, rank, average and spread over the next 24 h                 | -     |
+| `batcontrol_get_price_forecast`           | Price per slot in currency/kWh (`unit`)                                                   | yes   |
+| `batcontrol_get_solar_forecast`           | Expected PV production in Wh per slot                                                     | yes   |
+| `batcontrol_get_consumption_forecast`     | Expected consumption in Wh per slot                                                       | yes   |
+| `batcontrol_get_net_consumption_forecast` | Consumption minus production; negative = surplus                                          | yes   |
+| `batcontrol_get_solar`                    | Solar surplus indicators derived from the forecast                                        | -     |
+| `batcontrol_get_peak_shaving`             | Whether peak shaving ran, evcc suspension, resulting PV limit                             | -     |
+| `batcontrol_get_schedule`                 | Expected mode and simulated SoC per slot for the next 24 h, estimated savings of the plan | -     |
+| `batcontrol_list_inverters`               | The inverters by id                                                                       | -     |
+| `batcontrol_get_inverter`                 | The values of one inverter                                                                | -     |
+| `batcontrol_get_decision`                 | Why the current mode was chosen, with the decisive rule                                   | -     |
+| `batcontrol_list_decisions`               | Recent decisions from the journal                                                         | yes   |
+| `batcontrol_get_config`                   | The thresholds a decision has to be read against                                          | -     |
+| `batcontrol_get_version`                  | Version, runtime, forecast interval, timezone                                             | -     |
 
 Every tool is annotated `read_only_hint: true`, `destructive_hint: false`, `idempotent_hint: true`, `open_world_hint: false`. Annotations are hints, not guarantees - the guarantee is that no write tool exists.
 

@@ -1136,6 +1136,9 @@ simulated SoC.</p>
   <code>production_wh</code> and <code>consumption_wh</code>, <code>charge_rate_w</code> in mode -1, <code>charge_limit_w</code> in mode 8,
   and <code>lookahead_hours</code> - how much forecast is left after the slot. The logic plans less
   reliably when little is left.</li>
+<li><code>estimated_savings</code>, in <code>currency</code>: what the plan saves compared with a battery without
+  batcontrol, without losses. Extra energy left in the battery at the end is not valued, see
+  <a href="../../features/dashboard/#price">how it is estimated</a>.</li>
 <li>Active interventions are ignored by the plan and listed in <code>overrides</code>: <code>api_mode</code>,
   <code>discharge_block</code>, <code>grid_charge_lock</code>, <code>evcc_peak_shaving</code>.</li>
 <li>503 <code>no_data_yet</code> until the first plan exists, <code>forecast_expired</code> once every slot has passed.</li>

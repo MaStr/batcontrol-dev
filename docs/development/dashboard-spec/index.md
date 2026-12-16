@@ -124,6 +124,8 @@ Below that, as text: RESERVED (raw value, plus `-> max. x kWh up to always_allow
 - Current price large, in currency/kWh, from `/api/v1/current`. The currency comes from `current.price.currency` (`utility.currency`); EUR is shown as `€`, any other currency by its ISO code (`0.950 SEK/kWh`).
 - Sparkline over the next 24 h from hourly means, drawn with the block characters `_,.-~=#` equivalents (`U+2581` to `U+2588`), axis labels now / +12h / +24h.
 - MIN 24h and MAX 24h each with their time and **SPREAD 24h = max - min**, all from `/api/v1/price/status`, and **GRID_CHARGE delta = `min_dynamic_price_difference`**.
+- **EST. SAVINGS 24h** as the last line, below GRID_CHARGE: `estimated_savings` from `/api/v1/schedule`, computed in `schedule_simulation._estimate_savings` against a battery that is always in mode
+- Hidden without a plan, with a note while `overrides` is not empty. Not on MQTT, like the rest of `/schedule`.
 
 ### SCHEDULE 24H
 

@@ -1842,6 +1842,16 @@
             "title": "Computed At",
             "type": "integer"
           },
+          "currency": {
+            "description": "ISO 4217 code of estimated_savings (utility.currency).",
+            "title": "Currency",
+            "type": "string"
+          },
+          "estimated_savings": {
+            "description": "Estimated savings of the plan in the currency of `currency`, compared with a battery without batcontrol that always takes solar surplus and always discharges. Extra energy left in the battery at the end is not valued. No losses, no feed-in tariff. Negative when the plan costs more.",
+            "title": "Estimated Savings",
+            "type": "number"
+          },
           "gross_capacity_wh": {
             "description": "Battery capacity in Wh at 100 % SoC.",
             "title": "Gross Capacity Wh",
@@ -1904,6 +1914,8 @@
           "horizon_end",
           "gross_capacity_wh",
           "overrides",
+          "currency",
+          "estimated_savings",
           "slots"
         ],
         "title": "Schedule",

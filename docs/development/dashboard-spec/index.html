@@ -2190,6 +2190,10 @@ reserved (bright and dark variant), always_discharge, current.</p>
   <code>_,.-~=#</code> equivalents (<code>U+2581</code> to <code>U+2588</code>), axis labels now / +12h / +24h.</li>
 <li>MIN 24h and MAX 24h each with their time and <strong>SPREAD 24h = max - min</strong>, all from
   <code>/api/v1/price/status</code>, and <strong>GRID_CHARGE delta = <code>min_dynamic_price_difference</code></strong>.</li>
+<li><strong>EST. SAVINGS 24h</strong> as the last line, below GRID_CHARGE: <code>estimated_savings</code> from <code>/api/v1/schedule</code>,
+  computed in <code>schedule_simulation._estimate_savings</code> against a battery that is always in mode</li>
+<li>Hidden without a plan, with a note while <code>overrides</code> is not empty. Not on MQTT, like the
+  rest of <code>/schedule</code>.</li>
 </ul>
 <h3 id="schedule-24h">SCHEDULE 24H<a class="headerlink" href="#schedule-24h" title="Permanent link">&para;</a></h3>
 <p>Source: <code>/api/v1/schedule</code> (<code>scheduleView()</code> in <code>lib/api.js</code>, boxes in <code>lib/schedule.js</code>).</p>
