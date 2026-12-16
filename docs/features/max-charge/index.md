@@ -49,7 +49,7 @@ With 15-minute prices the cheap phase before an expensive slot consists of sever
 
 1. Only slots that are themselves cheaper than the expensive hour by the minimum price difference (of their own price) are planned. A slot that is more expensive than the current one would otherwise see no charge event when it is reached, and the plan would not be kept.
 1. These slots are sorted by price; with equal prices the earlier slot comes first.
-1. Each slot takes what it can charge at `max_grid_charge_rate` (divided by `charge_rate_multiplier`, the same capacity the default logic plans with). The current slot only counts with the time left in it.
+1. Each slot takes what it can charge at `max_grid_charge_rate / max(charge_rate_multiplier, 1)`, the same capacity the default logic plans with: a multiplier below 1 counts as 1, because the inverter cannot charge more than `max_grid_charge_rate`. The current slot only counts with the time left in it.
 1. Slots are added until the missing energy is covered.
 
 If the current slot is one of them, batcontrol charges its share now (mode *Charge from Grid*). Otherwise it behaves like `default` in this slot and leaves the charging to the cheaper slots. The plan is made again every cycle, so energy used in between is planned again in the remaining slots.
