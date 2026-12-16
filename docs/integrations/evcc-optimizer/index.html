@@ -713,6 +713,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../features/max-charge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fill Battery on Cheap Prices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../features/peak-shaving/" class="md-nav__link">
         
   
@@ -2182,8 +2210,9 @@ ignored with a warning. There is no <code>enabled</code> key: starting the progr
 <p>Left out on purpose, because evcc's request already carries the information: inverter settings
 (battery size, SoC limits and charge powers come from the request), tariff and forecast providers
 (prices and forecasts come from the request), <code>production_offset_percent</code> (evcc's PV forecast is
-used as sent), <code>market_price_refresh_time</code> and <code>battery_control.type</code> (<code>next</code> is only an alias of
-the default logic, so the optimizer always runs the default logic). The inverter's <code>max_pv_charge_rate</code> and
+used as sent), <code>market_price_refresh_time</code> and <code>battery_control.type</code> (the optimizer always runs
+the default logic; <code>next</code> is only an alias of it, and <code>default_max_charge</code> is not simulated, so with
+that type evcc's plan charges less from the grid than batcontrol does). The inverter's <code>max_pv_charge_rate</code> and
 <code>min_pv_charge_rate</code> are not modelled either.</p>
 <p>There is no token option on purpose, see <a href="#evcc-side">evcc side</a>.</p>
 <h3 id="running-it">Running it<a class="headerlink" href="#running-it" title="Permanent link">&para;</a></h3>

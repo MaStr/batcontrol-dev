@@ -874,6 +874,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../features/max-charge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fill Battery on Cheap Prices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../features/peak-shaving/" class="md-nav__link">
         
   
@@ -1864,6 +1892,7 @@ Setting this to <code>true</code>, the messages of these chatty loggers are visi
 Amount of logsize bevore a logswitch is applied. The logs switches from log.1 to log.2 and back. Each file will be the size of <code>max_logfile_size</code>. This is used to avoid a filling up disk.</p>
 <h2 id="batcontrol-alogrithm-configuration">Batcontrol alogrithm configuration<a class="headerlink" href="#batcontrol-alogrithm-configuration" title="Permanent link">&para;</a></h2>
 <p><div class="highlight"><pre><span></span><code>battery_control:
+  type: default
   min_price_difference: 0.05 
   min_price_difference_rel: 0.10
   always_allow_discharge_limit: 0.90
@@ -1872,7 +1901,13 @@ Amount of logsize bevore a logswitch is applied. The logs switches from log.1 to
   grid_charge_target_strategy: fixed # optional: fixed or forecast
   min_recharge_amount: 100          
 </code></pre></div>
-Details about the Price configuration can be found on <a href="../../features/price-difference-calculation/">price difference calculation</a> page.
+<code>type</code> selects the logic:</p>
+<ul>
+<li><code>default</code> (default): charges from the grid only the energy the upcoming expensive hours need.</li>
+<li><code>default_max_charge</code>: like <code>default</code>, but every economical grid charge event fills the battery up to <code>max_charging_from_grid_limit</code>, spread over the cheapest slots before the expensive hours. Ignores the solar and consumption forecast for the amount. See <a href="../../getting-started/how-batcontrol-works/#logic-types">Logic Types</a> and <a href="../../features/max-charge/">Fill the Battery on Cheap Prices</a>.</li>
+<li><code>next</code>: historical alias of <code>default</code>, same behaviour.</li>
+</ul>
+<p>Details about the Price configuration can be found on <a href="../../features/price-difference-calculation/">price difference calculation</a> page.
 <code>always_allow_discharge_limit</code> &amp; <code>max_charging_from_grid_limit</code> is explained <a href="../../getting-started/how-batcontrol-works/">here</a>. <code>always_allow_discharge_limit: 0</code> (or a negative value) is rejected at startup: it would allow discharging at every SoC, so batcontrol would never control anything. <code>1.0</code> allows discharging freely only at a full battery.</p>
 <p><img alt="Picture of different parameters on battery soc" src="../../assets/battery_limits_parameter.png" /></p>
 <p><code>min_grid_charge_soc</code> is optional. When set as a ratio, for example <code>0.55</code>, it is a minimum SoC that batcontrol secures from the grid <strong>independent of the forecast demand</strong>. Leave it unset to keep the default behavior.</p>

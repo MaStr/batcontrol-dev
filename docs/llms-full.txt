@@ -388,6 +388,34 @@ Based on the forecasts and current battery state, batcontrol puts your inverter 
 - **Calculation**: Estimates required energy for upcoming expensive hours
 - **Timing**: As late as possible, but early enough that the remaining cheap slots can still charge the required energy at `max_grid_charge_rate` - see [When grid charging starts](https://mastr.github.io/batcontrol/features/battery-control-expert/#when-grid-charging-starts)
 - **Losses**: Charge/discharge losses are not modelled as energy. They are only approximated: `min_price_difference` has to cover them economically, and `charge_rate_multiplier` raises the charge power
+- **Amount**: depends on the logic type, see below
+
+## Logic Types
+
+`battery_control.type` selects how much is charged from the grid. Everything else - the modes above, the discharge reserve, peak shaving, evcc and the API overrides - is the same for all types.
+
+| Type                 | Grid charging                                                                                                                                              | Uses consumption and solar forecast for the amount |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `default`            | Only the energy the upcoming expensive slots need, minus what is stored and what solar is forecast to deliver; at least up to `min_grid_charge_soc` if set | yes                                                |
+| `default_max_charge` | On every economical charge event up to `max_charging_from_grid_limit`, spread over the cheapest slots before the expensive ones                            | no, only the prices decide                         |
+| `next`               | historical alias of `default`                                                                                                                              | yes                                                |
+
+### `default`
+
+The economically optimal choice according to the forecasts. It charges as late as possible and only as much as needed; if the forecast is right, no energy is bought that would later be exported or not used. Depending on the day this is a few hundred Wh or several kWh.
+
+### `default_max_charge`
+
+For users who want the battery as full as possible whenever grid charging pays off. A charge event is a later hour (sliding window of four 15-minute slots) whose average price is above the current price by at least the minimum price difference; a single expensive 15-minute slot is not enough. The forecasts are not used. The missing energy up to `max_charging_from_grid_limit` is planned over the cheapest slots before that slot (several slots at 15-minute resolution); the current slot charges only if it is one of them. Details and an example: [Fill the Battery on Cheap Prices](https://mastr.github.io/batcontrol/features/max-charge/index.md).
+
+Keep in mind:
+
+- **Solar is not taken into account for the amount.** The battery is filled even if PV would fill it later the same day; a cheap night before a sunny day means grid energy now and more feed-in later.
+- **Consumption is not taken into account either.** Only the prices decide about a charge event; the battery is filled even if the stored energy already covers the expensive hours.
+- **It overrides "discharge allowed".** In a planned slot the battery charges from the grid even if `default` would allow discharging because the reserve is covered. At the grid charge limit it holds the battery during a charge event instead of discharging it.
+- **Cheaper slots after the expensive hour are not considered.**
+- Without a charge event the behaviour is identical to `default`.
+- The evcc optimizer API (`python -m batcontrol.evopt`) always simulates `default`.
 
 ## Price-Based Decision Making
 
@@ -585,6 +613,7 @@ Amount of logsize bevore a logswitch is applied. The logs switches from log.1 to
 
 ```
 battery_control:
+  type: default
   min_price_difference: 0.05 
   min_price_difference_rel: 0.10
   always_allow_discharge_limit: 0.90
@@ -593,6 +622,12 @@ battery_control:
   grid_charge_target_strategy: fixed # optional: fixed or forecast
   min_recharge_amount: 100
 ```
+
+`type` selects the logic:
+
+- `default` (default): charges from the grid only the energy the upcoming expensive hours need.
+- `default_max_charge`: like `default`, but every economical grid charge event fills the battery up to `max_charging_from_grid_limit`, spread over the cheapest slots before the expensive hours. Ignores the solar and consumption forecast for the amount. See [Logic Types](https://mastr.github.io/batcontrol/getting-started/how-batcontrol-works/#logic-types) and [Fill the Battery on Cheap Prices](https://mastr.github.io/batcontrol/features/max-charge/index.md).
+- `next`: historical alias of `default`, same behaviour.
 
 Details about the Price configuration can be found on [price difference calculation](https://mastr.github.io/batcontrol/features/price-difference-calculation/index.md) page. `always_allow_discharge_limit` & `max_charging_from_grid_limit` is explained [here](https://mastr.github.io/batcontrol/getting-started/how-batcontrol-works/index.md). `always_allow_discharge_limit: 0` (or a negative value) is rejected at startup: it would allow discharging at every SoC, so batcontrol would never control anything. `1.0` allows discharging freely only at a full battery.
 
@@ -2234,6 +2269,80 @@ ______________________________________________________________________
 - [Solar Forecast](https://mastr.github.io/batcontrol/configuration/solar-forecast/index.md)
 # Features
 
+# Fill the Battery on Cheap Prices (`default_max_charge`)
+
+By default batcontrol charges from the grid only the energy that the upcoming expensive hours are expected to need. That is the cheapest choice according to the forecast, but it can be anything between a few hundred Wh and several kWh. Some users want the battery as full as possible whenever grid charging pays off, whatever the consumption forecast says.
+
+The logic type `default_max_charge` does this:
+
+```
+battery_control:
+  type: default_max_charge
+```
+
+It is not a separate algorithm. Everything else works exactly like `default`: the discharge rule, the reserve for expensive hours, `min_grid_charge_soc`, peak shaving, evcc, the API overrides. Only grid charging is different. For a side-by-side comparison see [Logic Types](https://mastr.github.io/batcontrol/getting-started/how-batcontrol-works/#logic-types).
+
+## Limitations
+
+This type is deliberately simple. Read this before you switch:
+
+- **Solar is not taken into account for the amount.** The battery is filled even if solar production would fill it later the same day. On a cheap night before a sunny day this means more grid energy now and more feed-in later. Lower `max_charging_from_grid_limit` if that matters.
+- **Consumption is not taken into account at all.** Only the prices decide about a charge event, and the battery is filled even if the stored energy already covers the expensive hours or the expensive hour has no demand.
+- **It overrides "discharge allowed".** In a planned slot the battery charges from the grid even if `default` would allow discharging because the reserve for the expensive hours is covered. Otherwise the battery could not be filled. At the grid charge limit it holds the battery during a charge event (see below).
+- **Cheaper slots after the expensive hour are not considered.** The energy is bought before the first expensive hour, even if prices are lower later (for example negative prices at noon after an expensive morning).
+- **The evcc optimizer API** (`python -m batcontrol.evopt`) does not read `battery_control.type` and always simulates `default`.
+- If you only want a minimum level, `min_grid_charge_soc` in the `default` logic is the lighter option: it charges up to that SoC on every economical charge opportunity and still uses the forecast above it (see [configuration](https://mastr.github.io/batcontrol/configuration/batcontrol-configuration/index.md)).
+
+## When it charges
+
+A **charge event** is a later **hour** whose average price is above the current price by at least the minimum price difference (`min_price_difference` or `min_price_difference_rel`, the higher one). Only the prices decide; the consumption and solar forecast are not used.
+
+The hour is a **sliding window** of four 15-minute slots (one slot at 60-minute resolution), starting at every slot after the current one. A single expensive 15-minute slot therefore does not trigger a full charge: between cheap slots it only moves the average by a quarter. A peak hour is found whatever minute it starts at, for example 17:30-18:30; fixed clock hours would split it into two halves. At the end of the price horizon, when less than an hour is left, the remaining slots form the window.
+
+Example with a threshold of 0.25 (current price 0.20, difference 0.05):
+
+| Slots of the hour         | Average | Charge event |
+| ------------------------- | ------- | ------------ |
+| 0.20 / 0.40 / 0.20 / 0.20 | 0.25    | no           |
+| 0.20 / 0.20 / 0.40 / 0.40 | 0.30    | yes          |
+
+The energy is planned in the slots before the first slot of that hour that is above the threshold, so cheap slots at the start of the window can still charge.
+
+`default` compares single slots; only `default_max_charge` uses the hourly average, because a full charge is a larger decision than the demand-based amount of `default`.
+
+During a charge event the battery is filled up to `max_charging_from_grid_limit`. The stored energy and the consumption forecast do not reduce that amount. Without a charge event nothing changes compared with `default`.
+
+**At the grid charge limit** (less than `min_recharge_amount` missing) the battery is held during a charge event (mode *Avoid Discharge*), even if `default` would allow discharging. Otherwise it would cover the house at the cheap price now and be recharged from the grid at the same price a few minutes later, switching between discharging and charging. Above `always_allow_discharge_limit` discharging stays allowed.
+
+## Spreading the energy over the cheapest slots
+
+With 15-minute prices the cheap phase before an expensive slot consists of several slots, and one slot cannot fill the battery alone. batcontrol therefore plans the missing energy over the **cheapest slots before the first expensive slot**:
+
+1. Only slots that are themselves cheaper than the expensive hour by the minimum price difference (of their own price) are planned. A slot that is more expensive than the current one would otherwise see no charge event when it is reached, and the plan would not be kept.
+1. These slots are sorted by price; with equal prices the earlier slot comes first.
+1. Each slot takes what it can charge at `max_grid_charge_rate` (divided by `charge_rate_multiplier`, the same capacity the default logic plans with). The current slot only counts with the time left in it.
+1. Slots are added until the missing energy is covered.
+
+If the current slot is one of them, batcontrol charges its share now (mode *Charge from Grid*). Otherwise it behaves like `default` in this slot and leaves the charging to the cheaper slots. The plan is made again every cycle, so energy used in between is planned again in the remaining slots.
+
+Without a known `max_grid_charge_rate` one full slot is assumed to charge the whole energy, so it is planned in the cheapest slot; the current slot plans only its share of the remaining time, which keeps the requested rate at the missing energy per slot length.
+
+If `default` needs to charge more right now than the plan (for example because the cheaper slots are too short for the expensive hours), the higher rate of `default` is kept.
+
+### Example
+
+15-minute slots, 10.24 kWh battery at 10 % SoC (1024 Wh), `max_charging_from_grid_limit: 0.89` (9114 Wh), `max_grid_charge_rate` 5000 W, `charge_rate_multiplier` 1.1. One slot can charge 5000 W / 1.1 x 0.25 h = 1136 Wh, 8090 Wh are missing, so 8 slots are needed.
+
+| Prices before the expensive slot | Planned slots                           | Now                             |
+| -------------------------------- | --------------------------------------- | ------------------------------- |
+| 12 x 0.20                        | the first 8                             | charge at 5000 W                |
+| 0.25, then 8 x 0.20              | the 8 slots at 0.20                     | no grid charging (as `default`) |
+| 0.25, then 4 x 0.20              | the 4 slots at 0.20 and the current one | charge at 5000 W                |
+
+## Decision sensor
+
+The [Decision sensor](https://mastr.github.io/batcontrol/features/decision-sensor/index.md) shows the charging as `GRID_RECHARGE_FILL_UP` and the holding at the limit as `FILL_UP_LIMIT_HOLD`. A slot that leaves the charging to cheaper slots carries a `FILL_UP_IN_CHEAPER_SLOTS` step in the trace; the sensor then shows the decision of `default`.
+
 # Peak Shaving
 
 ## Why Peak Shaving?
@@ -3579,7 +3688,7 @@ Same names, meaning and defaults as in the batcontrol configuration, see [batcon
 | `battery_control_expert` | `charge_rate_multiplier`, `soften_price_difference_on_charging`, `soften_price_difference_on_charging_factor`, `spread_grid_charge_over_charge_window`, `round_price_digits`, `preserve_min_grid_charge_soc`, `max_forecast_hours` |
 | `peak_shaving`           | `enabled`, `time_active`, `price_active`, `solar_cap_active`, `allow_full_battery_after`, `price_limit`, `feed_in_limit_w`, `feed_in_limit_headroom`                                                                               |
 
-Left out on purpose, because evcc's request already carries the information: inverter settings (battery size, SoC limits and charge powers come from the request), tariff and forecast providers (prices and forecasts come from the request), `production_offset_percent` (evcc's PV forecast is used as sent), `market_price_refresh_time` and `battery_control.type` (`next` is only an alias of the default logic, so the optimizer always runs the default logic). The inverter's `max_pv_charge_rate` and `min_pv_charge_rate` are not modelled either.
+Left out on purpose, because evcc's request already carries the information: inverter settings (battery size, SoC limits and charge powers come from the request), tariff and forecast providers (prices and forecasts come from the request), `production_offset_percent` (evcc's PV forecast is used as sent), `market_price_refresh_time` and `battery_control.type` (the optimizer always runs the default logic; `next` is only an alias of it, and `default_max_charge` is not simulated, so with that type evcc's plan charges less from the grid than batcontrol does). The inverter's `max_pv_charge_rate` and `min_pv_charge_rate` are not modelled either.
 
 There is no token option on purpose, see [evcc side](#evcc-side).
 
@@ -8229,6 +8338,9 @@ A step is *decisive* when it determines the control settings at the time it runs
 | `discharge`     | `allowed`                                                                             | `ALWAYS_ALLOW_DISCHARGE_LIMIT`, `USABLE_ENERGY_EXCEEDS_RESERVE`                                                                                                                                                                          | yes                                                 |
 | `discharge`     | `forbidden`                                                                           | `RESERVE_REQUIRED`                                                                                                                                                                                                                       | no                                                  |
 | `grid_recharge` | `charge`                                                                              | `GRID_RECHARGE_REQUIRED`, `GRID_RECHARGE_CHEAPER_SLOTS_INSUFFICIENT`                                                                                                                                                                     | yes                                                 |
+| `grid_recharge` | `charge`                                                                              | `GRID_RECHARGE_FILL_UP` (only `type: default_max_charge`)                                                                                                                                                                                | yes                                                 |
+| `grid_recharge` | `no_charge`                                                                           | `FILL_UP_IN_CHEAPER_SLOTS` (only `type: default_max_charge`)                                                                                                                                                                             | no                                                  |
+| `grid_recharge` | `no_charge`                                                                           | `FILL_UP_LIMIT_HOLD` (only `type: default_max_charge`)                                                                                                                                                                                   | yes                                                 |
 | `grid_recharge` | `no_charge`                                                                           | `GRID_CHARGE_LIMIT_REACHED`, `NO_HIGH_PRICE_SLOTS`, `HIGH_PRICE_DEMAND_COVERED_BY_PRODUCTION`, `NO_RECHARGE_REQUIRED`, `RECHARGE_BELOW_MINIMUM`                                                                                          | yes                                                 |
 | `peak_shaving`  | `limit_set`                                                                           | `PV_CHARGE_LIMITED`                                                                                                                                                                                                                      | yes                                                 |
 | `peak_shaving`  | `not_needed`                                                                          | `NO_LIMIT_NEEDED`                                                                                                                                                                                                                        | no                                                  |
@@ -8248,6 +8360,14 @@ The `discharge` record of the reserved energy rule lists `higher_price_slots` (b
 
 - `GRID_RECHARGE_REQUIRED`: the high-price slots follow before any slot that is not more expensive than the current one, so this is the moment to charge for them (`deferrable_energy` is 0).
 - `GRID_RECHARGE_CHEAPER_SLOTS_INSUFFICIENT`: cheaper or equally cheap slots follow first, but at `max_grid_charge_rate` they can only charge `deferrable_energy` of the `high_price_energy_demand` behind them; the rest is charged now. `high_price_slots` then also lists the slots behind `recharge_window_end` that cause the recharge. Only possible when the inverter reports a `max_grid_charge_rate`. If the battery cannot take the whole rest on top of what the cheaper slots charge, `battery_room_behind_cheaper_slots` (Wh) is the part that fits and the explanation names it; otherwise it is 0. Example: the cheaper slots charge 5682 Wh of 8500 Wh, the battery takes 8090 Wh from the grid, so 2408 Wh fit and are charged now (plus the minimum charge amount), not the 2818 Wh that are missing.
+
+With `battery_control.type: default_max_charge` a charge event fills the battery to the grid charge limit (see [Fill the Battery on Cheap Prices](https://mastr.github.io/batcontrol/features/max-charge/index.md)). The logic adds one record after the rules above:
+
+- `GRID_RECHARGE_FILL_UP` (decisive): the current slot is one of the planned cheapest slots and charges its share. Inputs: `charge_limit_capacity`, `fill_energy` (Wh missing to the limit), `high_price_window` (first and last slot of the first hour whose average price is above the threshold, shorter at the end of the horizon), `high_price_window_average` (its average price), `high_price_slot` (first slot of that hour above the threshold; the energy is planned before it), `charge_slots` (planned slots, relative indices), `recharge_energy` (Wh planned in this slot), `remaining_time`, `charge_rate`, `max_grid_charge_rate`, `interval_minutes`. It supersedes the earlier `discharge`/`grid_recharge` record of the default rules.
+- `FILL_UP_IN_CHEAPER_SLOTS` (not decisive): a charge event, but cheaper slots do the charging; the decision of the default rules stands. Same inputs without `recharge_energy`, `remaining_time` and `charge_rate`.
+- `FILL_UP_LIMIT_HOLD` (decisive, mode Avoid Discharge): a charge event, but less than the minimum charge amount is missing to the limit, and the default rules would allow discharging. The battery is held instead of being discharged at the cheap price and recharged a few cycles later. Not used above `always_allow_discharge_limit`. Inputs: `charge_limit_capacity`, `fill_energy`, `high_price_window`, `high_price_window_average`, `high_price_slot`, `current_price`, `stored_energy`.
+
+Without a charge event no record is added, and the trace is the one of `default`.
 
 `grid_recharge`/`no_charge` has five reasons for the same outcome, told apart purely from `high_price_slots`/`high_price_energy_demand`/ `recharge_energy_before_minimum` (relative slot indices again, with `interval_minutes`) -- no separate flag is needed:
 
