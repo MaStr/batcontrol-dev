@@ -79,7 +79,7 @@ Labels come from the API, not from a table in the frontend.
 - **Desktop**: SOC grid on the left, DECISION on the right with PRICE below it, SCHEDULE 24H below both over the full width.
 - SCHEDULE 24H is only rendered when `/api/v1/schedule` returns a plan.
 - **Header**: `BATCONTROL` followed by the version, dimmed like the eval line, linking to `https://github.com/MaStr/batcontrol/releases/tag/<version>` in a new tab (`target="_blank" rel="noopener"`; the tag carries no `v`, the link text shows `v<version>`). Then online state, time of the last evaluation, control source, charge rate in W, and the countdown to the next poll.
-- **Footer**: a dimmed text link `Support batcontrol` to `https://github.com/sponsors/MaStr` in a new tab (`target="_blank" rel="noopener noreferrer"`). A plain link only: no badge, image or script.
+- **Footer**: a dimmed text link `Support batcontrol` to `https://batcontrol.software/sponsor` in a new tab (`target="_blank" rel="noopener noreferrer"`). A plain link only: no badge, image or script.
 
 ## Blocks
 
