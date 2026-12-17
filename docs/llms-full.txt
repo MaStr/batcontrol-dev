@@ -209,6 +209,8 @@ Use `--data-dir PATH` to select another directory. For a service, an absolute pa
 
 All solar providers and tariff providers using `RelaxedCaching` save their latest raw responses under `data/cache/solar/` and `data/cache/tariff/`. Providers have separate subdirectories, and each solar installation has one file named with a hash of its name. Configuration and credentials are not copied into cache files; provider responses may still contain private installation or household data. Files are atomically replaced with owner-only (`0600`) permissions.
 
+`data/accounting/battery.json` keeps the [battery content](https://mastr.github.io/batcontrol/integrations/rest-api/#battery-content) by origin and the state behind the [estimated savings](https://mastr.github.io/batcontrol/features/dashboard/#price). Deleting it only resets these estimates. A damaged file is logged as an error and replaced with a new one.
+
 On startup, providers load usable cached responses and attempt their normal refresh. If the provider is unavailable, the cached response remains usable only until its original TTL expires. The default TTL is 12 hours; the HA solar provider also honors its existing `cache_ttl_hours` setting. Restart never renews the fetch timestamp. Missing, expired, corrupt, or unwritable cache files leave the existing in-memory cache and no-data fallback behavior in place.
 
 Persist raw timestamped responses rather than relative forecast slots so the provider can recalculate the remaining forecast at the current time. HA solar's automatic unit detection can use unit metadata from a usable cached response. Local CSV consumption profiles and the separate dynamic network-fee fetcher are outside this cache's scope.
@@ -3391,14 +3393,19 @@ Under the grid: the reserved energy (with the cap, where it applies), usable ver
 
 The current price, a 24-hour sparkline of hourly means, the cheapest and most expensive hour with their times, the spread, and `GRID_CHARGE Δ` - the price difference a future slot has to beat before batcontrol charges from the grid.
 
-The last line, `EST. SAVINGS 24h`, estimates what batcontrol saves over the [schedule](#schedule-24h). The plan is compared with a **battery without batcontrol**: same state of charge now, same solar, consumption and price forecast, but it always stores solar surplus and always covers the house until it is empty. The savings are the difference in the cost of grid energy.
+The last two lines are **experimental features**. Hover over them, or tap them on a phone, to see the notes behind the `*`.
+
+`BATTERY PRICE` is the mean price per kWh of the energy in the battery above MIN_SOC. The notes show how much of it came from the grid and from PV, and what it cost. PV counts as free, and grid energy is used up first; see [how it is booked](https://mastr.github.io/batcontrol/integrations/rest-api/#battery-content). It is not what batcontrol saves.
+
+`EST. SAVINGS 24h` estimates what batcontrol saves over the [schedule](#schedule-24h). The plan is compared with a **battery without batcontrol**: same solar, consumption and price forecast, but it always stores solar surplus and always covers the house until it is empty. The savings are the difference in the cost of grid energy.
 
 - Both ways to save count: **charging from the grid** in cheap hours and **holding the battery** for expensive ones. Holding 2 kWh at 0.25 and using them at 0.40 saves 0.30.
-- **Energy already in the battery and solar energy** are there in both cases. Only using them at a better time makes a difference.
+- **Energy from earlier counts too.** batcontrol keeps track of what a battery without it would contain. In the morning that one is often empty, while the real one still holds energy that was charged or held during the night. It is valued at the grid price of that time: 2 kWh held at 0.30 and used at 0.39 save 0.18, also without a grid charge in the plan.
+- **Solar energy** is free in both cases. Only using it at a better time makes a difference.
 - **Extra energy left in the battery** at the end of the plan is not valued, neither as cost nor as benefit.
 - **Displaced solar**: if a grid charge or a PV charge limit means that less solar is stored in the end, that reduces the savings. The value can be negative.
 
-It is a rough estimate: no charging losses, so the real savings from grid charging are lower, and no feed-in tariff or benefit of peak shaving. It only looks ahead from now and is not a daily total: what has been charged or held before counts as battery content in both cases, so the value drops over the day. It covers the hours the schedule covers: when the forecast ends at midnight, only the hours until then count, and the value changes once the next day-ahead prices arrive. Like the schedule it ignores active interventions and says so.
+It is a rough estimate: no conversion losses, neither into nor out of the battery, so the real savings from grid charging are lower, and no feed-in tariff or benefit of peak shaving. What the other battery would contain is estimated from the state of charge and, while the battery is held or charged from the grid, from the forecast. While the real battery is full, the other one is assumed to take twice the PV surplus of the forecast; if the sun shines even more than that, the savings are too high. It is stored in the data directory (`accounting/battery.json`); after the first start, or when batcontrol was off for more than an hour, both batteries start with the same content. The `*` turns amber and the notes say "Not accurate yet" while more than 3 % of the last 24 hours are missing, for example on the day after the first start. The value only looks ahead from now and is not a daily total, so it drops as the energy is used. It covers the hours the schedule covers: when the forecast ends at midnight, only the hours until then count, and the value changes once the next day-ahead prices arrive. Like the schedule it ignores active interventions; the notes say so while one is active.
 
 ### SCHEDULE 24H
 
@@ -3517,7 +3524,7 @@ The error codes each endpoint can return are declared in the OpenAPI schema (`Er
 | `GET /api/v1/health`                 | liveness, age of the last cycle, whether data exists yet                                                                                                                                   |
 | `GET /api/v1/version`                | version, build, runtime, forecast interval, timezone                                                                                                                                       |
 | `GET /api/v1/status`                 | mode, control source, charge rate, overrides, next evaluation                                                                                                                              |
-| `GET /api/v1/battery`                | SoC, capacities, reserved energy (raw and capped to the battery), SoC limits                                                                                                               |
+| `GET /api/v1/battery`                | SoC, capacities, reserved energy (raw and capped to the battery), SoC limits, [content by origin](#battery-content)                                                                        |
 | `GET /api/v1/current`                | current price together with the SoC                                                                                                                                                        |
 | `GET /api/v1/price/status`           | price statistics for the next 24 hours: current price and its rank, cheapest and most expensive slot, average, spread                                                                      |
 | `GET /api/v1/forecast`               | all four forecast series on one slot grid                                                                                                                                                  |
@@ -3540,9 +3547,29 @@ Forecast endpoints accept `limit` and `offset` and report `total_count`, `has_mo
 - Recomputed every 15 minutes from the forecast of the last control cycle, starting at the current SoC. Slots of the current hour that are already over keep what was planned for them.
 - An ideal battery: no losses, within MIN_SOC/MAX_SOC.
 - Per slot: `mode` (with `mode_code`, `mode_label`), `soc_start_percent` and `soc_percent`, `battery_energy_wh` (into the battery positive, out of it negative), `grid_charge_energy_wh`, `production_wh` and `consumption_wh`, `charge_rate_w` in mode -1, `charge_limit_w` in mode 8, and `lookahead_hours` - how much forecast is left after the slot. The logic plans less reliably when little is left.
-- `estimated_savings`, in `currency`: what the plan saves compared with a battery without batcontrol, without losses. Extra energy left in the battery at the end is not valued, see [how it is estimated](https://mastr.github.io/batcontrol/features/dashboard/#price).
+- `estimated_savings`, in `currency`: what the plan saves compared with a battery without batcontrol, without losses. Energy that batcontrol charged or held back earlier counts when the plan uses it, minus its grid price at that time. Extra energy left in the battery at the end is not valued, see [how it is estimated](https://mastr.github.io/batcontrol/features/dashboard/#price).
 - Active interventions are ignored by the plan and listed in `overrides`: `api_mode`, `discharge_block`, `grid_charge_lock`, `evcc_peak_shaving`.
 - 503 `no_data_yet` until the first plan exists, `forecast_expired` once every slot has passed.
+
+### Battery content
+
+`content` in `/battery` splits the energy between MIN_SOC and MAX_SOC into a grid and a PV account: `grid_energy` and `pv_energy` in Wh, `grid_cost` and `pv_cost` in `currency`, and `average_price` per kWh of both together. It is an estimate from the SoC, the inverter mode and the forecast; batcontrol does not measure power, and it never decides anything with these values.
+
+| What happens                               | Booked as                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------------- |
+| SoC rises during a grid charge             | PV up to the forecast surplus, the rest as grid energy at the price of the slot |
+| SoC rises otherwise, with PV production    | PV, cost 0                                                                      |
+| SoC rises otherwise, without PV production | grid energy at the price of the slot                                            |
+| SoC falls                                  | taken from the grid account at its mean price, then from PV                     |
+| Content at the first start                 | grid energy at the current price                                                |
+
+Below MIN_SOC nothing is booked, so an inverter that charges for its backup reserve does not count. Changing MIN_SOC moves energy into or out of the accounts and can change its origin. There are no losses and no feed-in tariff. A single step back of the SoC (50, 51, 50 %) is ignored.
+
+At negative prices the cost becomes negative. Example: -0.05 per kWh, 5 kW PV surplus and a grid charge with 6 kW book 5 kWh PV at 0 and 1 kWh grid at -0.05 per hour.
+
+`data_quality` tells how complete the data is: `tracked_percent` is the share of the last 24 hours batcontrol has watched the battery (interruptions of up to 10 minutes do not count as a gap), and `accurate` is false below 97 %. That is the case for a day after the first start. `/schedule` reports the same as `estimated_savings_quality`.
+
+The mean price is **not** what batcontrol saves: a battery without batcontrol stores PV energy as well. That comparison is `estimated_savings` in `/schedule`.
 
 ### Price status
 
@@ -3962,7 +3989,7 @@ All read-only, all reporting values from the last completed control cycle.
 | Tool                                      | Answers                                                                                                                                                                          |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `batcontrol_get_status`                   | Which mode is active, who set it, when the next evaluation is due                                                                                                                |
-| `batcontrol_get_battery`                  | SoC, capacities, reserved energy, SoC limits                                                                                                                                     |
+| `batcontrol_get_battery`                  | SoC, capacities, reserved energy, SoC limits, and what the stored energy cost by origin (grid, PV)                                                                               |
 | `batcontrol_get_current`                  | Current price together with the SoC                                                                                                                                              |
 | `batcontrol_get_price_status`             | Cheapest and most expensive slot, rank of the current price, average and spread over the next 24 hours                                                                           |
 | `batcontrol_get_price_forecast`           | Price per slot in currency/kWh (`unit`, e.g. `EUR/kWh`)                                                                                                                          |
@@ -8612,8 +8639,10 @@ Below that, as text: RESERVED (raw value, plus `-> max. x kWh up to always_allow
 - Current price large, in currency/kWh, from `/api/v1/current`. The currency comes from `current.price.currency` (`utility.currency`); EUR is shown as `€`, any other currency by its ISO code (`0.950 SEK/kWh`).
 - Sparkline over the next 24 h from hourly means, drawn with the block characters `_,.-~=#` equivalents (`U+2581` to `U+2588`), axis labels now / +12h / +24h.
 - MIN 24h and MAX 24h each with their time and **SPREAD 24h = max - min**, all from `/api/v1/price/status`, and **GRID_CHARGE delta = `min_dynamic_price_difference`**.
-- **EST. SAVINGS 24h** as the last line, below GRID_CHARGE: `estimated_savings` from `/api/v1/schedule`, computed in `schedule_simulation._estimate_savings` against a battery that is always in mode
-- Hidden without a plan, with a note while `overrides` is not empty. Not on MQTT, like the rest of `/schedule`.
+- **BATTERY PRICE** below GRID_CHARGE: `content.average_price` from `/api/v1/battery`, with energy and cost per account (grid, PV) in its notes. Hidden while `content` is null, `—` for an empty battery. Not on MQTT yet.
+- **EST. SAVINGS 24h** as the last line: `estimated_savings` from `/api/v1/schedule`, computed in `schedule_simulation._estimate_savings` against a battery that is always in mode
+- That battery is tracked across cycles (`battery_accounting.py`, reporting only, never read by the control loop), so energy charged or held before the plan counts. Hidden without a plan. Not on MQTT, like the rest of `/schedule`.
+- Both carry a `*` (`NotesLine.vue`), amber while the data quality (`content.data_quality`, `estimated_savings_quality`) is not `accurate`. The notes behind it (experimental, the missing data, what it is based on, what is not included, and the ignored override while `overrides` is not empty) open on mouse hover or on a tap/click on the line, and close with Escape or a click outside.
 
 ### SCHEDULE 24H
 

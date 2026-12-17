@@ -193,6 +193,8 @@ Use `--data-dir PATH` to select another directory. For a service, an absolute pa
 
 All solar providers and tariff providers using `RelaxedCaching` save their latest raw responses under `data/cache/solar/` and `data/cache/tariff/`. Providers have separate subdirectories, and each solar installation has one file named with a hash of its name. Configuration and credentials are not copied into cache files; provider responses may still contain private installation or household data. Files are atomically replaced with owner-only (`0600`) permissions.
 
+`data/accounting/battery.json` keeps the [battery content](https://mastr.github.io/batcontrol/integrations/rest-api/#battery-content) by origin and the state behind the [estimated savings](https://mastr.github.io/batcontrol/features/dashboard/#price). Deleting it only resets these estimates. A damaged file is logged as an error and replaced with a new one.
+
 On startup, providers load usable cached responses and attempt their normal refresh. If the provider is unavailable, the cached response remains usable only until its original TTL expires. The default TTL is 12 hours; the HA solar provider also honors its existing `cache_ttl_hours` setting. Restart never renews the fetch timestamp. Missing, expired, corrupt, or unwritable cache files leave the existing in-memory cache and no-data fallback behavior in place.
 
 Persist raw timestamped responses rather than relative forecast slots so the provider can recalculate the remaining forecast at the current time. HA solar's automatic unit detection can use unit metadata from a usable cached response. Local CSV consumption profiles and the separate dynamic network-fee fetcher are outside this cache's scope.

@@ -493,6 +493,15 @@
 </a>
 </li>
 <li class="md-nav__item">
+<a class="md-nav__link" href="#battery-content">
+<span class="md-ellipsis">
+      
+        Battery content
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
 <a class="md-nav__link" href="#price-status">
 <span class="md-ellipsis">
       
@@ -843,6 +852,15 @@
 </a>
 </li>
 <li class="md-nav__item">
+<a class="md-nav__link" href="#battery-content">
+<span class="md-ellipsis">
+      
+        Battery content
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
 <a class="md-nav__link" href="#price-status">
 <span class="md-ellipsis">
       
@@ -1068,7 +1086,7 @@ Paths outside <code>/api/v1/</code> - the dashboard and <code>/docs</code> - kee
 </tr>
 <tr>
 <td><code>GET /api/v1/battery</code></td>
-<td>SoC, capacities, reserved energy (raw and capped to the battery), SoC limits</td>
+<td>SoC, capacities, reserved energy (raw and capped to the battery), SoC limits, <a href="#battery-content">content by origin</a></td>
 </tr>
 <tr>
 <td><code>GET /api/v1/current</code></td>
@@ -1137,12 +1155,60 @@ simulated SoC.</p>
   and <code>lookahead_hours</code> - how much forecast is left after the slot. The logic plans less
   reliably when little is left.</li>
 <li><code>estimated_savings</code>, in <code>currency</code>: what the plan saves compared with a battery without
-  batcontrol, without losses. Extra energy left in the battery at the end is not valued, see
+  batcontrol, without losses. Energy that batcontrol charged or held back earlier counts when the
+  plan uses it, minus its grid price at that time. Extra energy left in the battery at the end is not valued, see
   <a href="../../features/dashboard/#price">how it is estimated</a>.</li>
 <li>Active interventions are ignored by the plan and listed in <code>overrides</code>: <code>api_mode</code>,
   <code>discharge_block</code>, <code>grid_charge_lock</code>, <code>evcc_peak_shaving</code>.</li>
 <li>503 <code>no_data_yet</code> until the first plan exists, <code>forecast_expired</code> once every slot has passed.</li>
 </ul>
+<h3 id="battery-content">Battery content<a class="headerlink" href="#battery-content" title="Permanent link">¶</a></h3>
+<p><code>content</code> in <code>/battery</code> splits the energy between MIN_SOC and MAX_SOC into a grid and a PV
+account: <code>grid_energy</code> and <code>pv_energy</code> in Wh, <code>grid_cost</code> and <code>pv_cost</code> in <code>currency</code>, and
+<code>average_price</code> per kWh of both together. It is an estimate from the SoC, the inverter mode and the
+forecast; batcontrol does not measure power, and it never decides anything with these values.</p>
+<table>
+<thead>
+<tr>
+<th>What happens</th>
+<th>Booked as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SoC rises during a grid charge</td>
+<td>PV up to the forecast surplus, the rest as grid energy at the price of the slot</td>
+</tr>
+<tr>
+<td>SoC rises otherwise, with PV production</td>
+<td>PV, cost 0</td>
+</tr>
+<tr>
+<td>SoC rises otherwise, without PV production</td>
+<td>grid energy at the price of the slot</td>
+</tr>
+<tr>
+<td>SoC falls</td>
+<td>taken from the grid account at its mean price, then from PV</td>
+</tr>
+<tr>
+<td>Content at the first start</td>
+<td>grid energy at the current price</td>
+</tr>
+</tbody>
+</table>
+<p>Below MIN_SOC nothing is booked, so an inverter that charges for its backup reserve does not
+count. Changing MIN_SOC moves energy into or out of the accounts and can change its origin. There are
+no losses and no feed-in tariff. A single step back of the SoC (50, 51, 50 %) is
+ignored.</p>
+<p>At negative prices the cost becomes negative. Example: -0.05 per kWh, 5 kW PV surplus and a grid
+charge with 6 kW book 5 kWh PV at 0 and 1 kWh grid at -0.05 per hour.</p>
+<p><code>data_quality</code> tells how complete the data is: <code>tracked_percent</code> is the share of the last 24 hours
+batcontrol has watched the battery (interruptions of up to 10 minutes do not count as a gap), and
+<code>accurate</code> is false below 97 %. That is the case for a day after the first start. <code>/schedule</code>
+reports the same as <code>estimated_savings_quality</code>.</p>
+<p>The mean price is <strong>not</strong> what batcontrol saves: a battery without batcontrol stores PV energy as
+well. That comparison is <code>estimated_savings</code> in <code>/schedule</code>.</p>
 <h3 id="price-status">Price status<a class="headerlink" href="#price-status" title="Permanent link">¶</a></h3>
 <p><code>/price/status</code> covers the <strong>next 24 hours from the current slot</strong>, independent of how far the
 optimizer looks ahead. Every value is per slot at the configured resolution (<code>interval_minutes</code>):

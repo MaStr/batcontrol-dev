@@ -1,6 +1,27 @@
 {
   "components": {
     "schemas": {
+      "AccountingQuality": {
+        "description": "How complete the data is that the battery accounting is based on. ",
+        "properties": {
+          "accurate": {
+            "description": "False while more than 3 percent of the last 24 h are missing, e.g. after the first start or an outage: not enough data, do not rely on the value.",
+            "title": "Accurate",
+            "type": "boolean"
+          },
+          "tracked_percent": {
+            "description": "Share of the last 24 h batcontrol has tracked the battery, in percent (0-100).",
+            "title": "Tracked Percent",
+            "type": "number"
+          }
+        },
+        "required": [
+          "accurate",
+          "tracked_percent"
+        ],
+        "title": "AccountingQuality",
+        "type": "object"
+      },
       "Battery": {
         "description": "Battery state and the limits the dashboard's SOC grid needs.\n\nEvery energy value is in Wh and may be null while the inverter has not\nbeen read yet - null means unknown, never zero.",
         "properties": {
@@ -27,6 +48,17 @@
             ],
             "description": "Above this SoC discharging is always allowed, percent.",
             "title": "Always Allow Discharge Limit Percent"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatteryContent"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Energy above min_soc by origin, with its cost. Null until the first control cycle."
           },
           "effective_min_grid_charge_soc_percent": {
             "anyOf": [
@@ -157,6 +189,62 @@
           "soc_limits"
         ],
         "title": "Battery",
+        "type": "object"
+      },
+      "BatteryContent": {
+        "description": "Where the energy between min_soc and max_soc came from and what it\ncost. An estimate from the SoC and the forecast, without losses. ",
+        "properties": {
+          "average_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mean price of the content in `currency` per kWh. Null for an empty battery.",
+            "title": "Average Price"
+          },
+          "currency": {
+            "description": "ISO 4217 code of the costs (utility.currency).",
+            "title": "Currency",
+            "type": "string"
+          },
+          "data_quality": {
+            "$ref": "#/components/schemas/AccountingQuality",
+            "description": "Whether enough data was tracked for these values."
+          },
+          "grid_cost": {
+            "description": "What grid_energy cost, in the currency of `currency`. Negative after charging at negative prices.",
+            "title": "Grid Cost",
+            "type": "number"
+          },
+          "grid_energy": {
+            "description": "Energy from the grid in Wh. Discharging uses it up first. Content of unknown origin counts here.",
+            "title": "Grid Energy",
+            "type": "number"
+          },
+          "pv_cost": {
+            "description": "What pv_energy cost, in the currency of `currency`. Always 0 for now: no feed-in tariff.",
+            "title": "Pv Cost",
+            "type": "number"
+          },
+          "pv_energy": {
+            "description": "Energy from PV in Wh.",
+            "title": "Pv Energy",
+            "type": "number"
+          }
+        },
+        "required": [
+          "grid_energy",
+          "pv_energy",
+          "grid_cost",
+          "pv_cost",
+          "currency",
+          "data_quality"
+        ],
+        "title": "BatteryContent",
         "type": "object"
       },
       "BatteryControlConfig": {
@@ -1848,9 +1936,13 @@
             "type": "string"
           },
           "estimated_savings": {
-            "description": "Estimated savings of the plan in the currency of `currency`, compared with a battery without batcontrol that always takes solar surplus and always discharges. Extra energy left in the battery at the end is not valued. No losses, no feed-in tariff. Negative when the plan costs more.",
+            "description": "Estimated savings of the plan in the currency of `currency`, compared with a battery without batcontrol that always takes solar surplus and always discharges. Energy charged or held back earlier counts when the plan uses it, minus its grid price at that time. Extra energy left in the battery at the end is not valued. No losses, no feed-in tariff. Negative when the plan costs more.",
             "title": "Estimated Savings",
             "type": "number"
+          },
+          "estimated_savings_quality": {
+            "$ref": "#/components/schemas/AccountingQuality",
+            "description": "Whether enough data was tracked to know what was charged or held back before the plan."
           },
           "gross_capacity_wh": {
             "description": "Battery capacity in Wh at 100 % SoC.",
@@ -1916,6 +2008,7 @@
           "overrides",
           "currency",
           "estimated_savings",
+          "estimated_savings_quality",
           "slots"
         ],
         "title": "Schedule",

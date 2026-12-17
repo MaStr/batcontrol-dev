@@ -2193,10 +2193,19 @@ reserved (bright and dark variant), always_discharge, current.</p>
   <code>_,.-~=#</code> equivalents (<code>U+2581</code> to <code>U+2588</code>), axis labels now / +12h / +24h.</li>
 <li>MIN 24h and MAX 24h each with their time and <strong>SPREAD 24h = max - min</strong>, all from
   <code>/api/v1/price/status</code>, and <strong>GRID_CHARGE delta = <code>min_dynamic_price_difference</code></strong>.</li>
-<li><strong>EST. SAVINGS 24h</strong> as the last line, below GRID_CHARGE: <code>estimated_savings</code> from <code>/api/v1/schedule</code>,
+<li><strong>BATTERY PRICE</strong> below GRID_CHARGE: <code>content.average_price</code> from <code>/api/v1/battery</code>, with energy
+  and cost per account (grid, PV) in its notes. Hidden while <code>content</code> is null, <code>—</code> for an empty
+  battery. Not on MQTT yet.</li>
+<li><strong>EST. SAVINGS 24h</strong> as the last line: <code>estimated_savings</code> from <code>/api/v1/schedule</code>,
   computed in <code>schedule_simulation._estimate_savings</code> against a battery that is always in mode</li>
-<li>Hidden without a plan, with a note while <code>overrides</code> is not empty. Not on MQTT, like the
-  rest of <code>/schedule</code>.</li>
+<li>That battery is tracked across cycles (<code>battery_accounting.py</code>, reporting only, never read by
+  the control loop), so energy charged or held before the plan counts. Hidden without a plan. Not
+  on MQTT, like the rest of <code>/schedule</code>.</li>
+<li>Both carry a <code>*</code> (<code>NotesLine.vue</code>), amber while the data quality (<code>content.data_quality</code>,
+  <code>estimated_savings_quality</code>) is not <code>accurate</code>. The notes
+  behind it (experimental, the missing data, what it is based on, what is not included, and the
+  ignored override while <code>overrides</code> is not empty) open on mouse hover or on a tap/click on the
+  line, and close with Escape or a click outside.</li>
 </ul>
 <h3 id="schedule-24h">SCHEDULE 24H<a class="headerlink" href="#schedule-24h" title="Permanent link">&para;</a></h3>
 <p>Source: <code>/api/v1/schedule</code> (<code>scheduleView()</code> in <code>lib/api.js</code>, boxes in <code>lib/schedule.js</code>).</p>

@@ -75,7 +75,7 @@ The error codes each endpoint can return are declared in the OpenAPI schema (`Er
 | `GET /api/v1/health`                 | liveness, age of the last cycle, whether data exists yet                                                                                                                                   |
 | `GET /api/v1/version`                | version, build, runtime, forecast interval, timezone                                                                                                                                       |
 | `GET /api/v1/status`                 | mode, control source, charge rate, overrides, next evaluation                                                                                                                              |
-| `GET /api/v1/battery`                | SoC, capacities, reserved energy (raw and capped to the battery), SoC limits                                                                                                               |
+| `GET /api/v1/battery`                | SoC, capacities, reserved energy (raw and capped to the battery), SoC limits, [content by origin](#battery-content)                                                                        |
 | `GET /api/v1/current`                | current price together with the SoC                                                                                                                                                        |
 | `GET /api/v1/price/status`           | price statistics for the next 24 hours: current price and its rank, cheapest and most expensive slot, average, spread                                                                      |
 | `GET /api/v1/forecast`               | all four forecast series on one slot grid                                                                                                                                                  |
@@ -98,9 +98,29 @@ Forecast endpoints accept `limit` and `offset` and report `total_count`, `has_mo
 - Recomputed every 15 minutes from the forecast of the last control cycle, starting at the current SoC. Slots of the current hour that are already over keep what was planned for them.
 - An ideal battery: no losses, within MIN_SOC/MAX_SOC.
 - Per slot: `mode` (with `mode_code`, `mode_label`), `soc_start_percent` and `soc_percent`, `battery_energy_wh` (into the battery positive, out of it negative), `grid_charge_energy_wh`, `production_wh` and `consumption_wh`, `charge_rate_w` in mode -1, `charge_limit_w` in mode 8, and `lookahead_hours` - how much forecast is left after the slot. The logic plans less reliably when little is left.
-- `estimated_savings`, in `currency`: what the plan saves compared with a battery without batcontrol, without losses. Extra energy left in the battery at the end is not valued, see [how it is estimated](https://mastr.github.io/batcontrol/features/dashboard/#price).
+- `estimated_savings`, in `currency`: what the plan saves compared with a battery without batcontrol, without losses. Energy that batcontrol charged or held back earlier counts when the plan uses it, minus its grid price at that time. Extra energy left in the battery at the end is not valued, see [how it is estimated](https://mastr.github.io/batcontrol/features/dashboard/#price).
 - Active interventions are ignored by the plan and listed in `overrides`: `api_mode`, `discharge_block`, `grid_charge_lock`, `evcc_peak_shaving`.
 - 503 `no_data_yet` until the first plan exists, `forecast_expired` once every slot has passed.
+
+### Battery content
+
+`content` in `/battery` splits the energy between MIN_SOC and MAX_SOC into a grid and a PV account: `grid_energy` and `pv_energy` in Wh, `grid_cost` and `pv_cost` in `currency`, and `average_price` per kWh of both together. It is an estimate from the SoC, the inverter mode and the forecast; batcontrol does not measure power, and it never decides anything with these values.
+
+| What happens                               | Booked as                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------------- |
+| SoC rises during a grid charge             | PV up to the forecast surplus, the rest as grid energy at the price of the slot |
+| SoC rises otherwise, with PV production    | PV, cost 0                                                                      |
+| SoC rises otherwise, without PV production | grid energy at the price of the slot                                            |
+| SoC falls                                  | taken from the grid account at its mean price, then from PV                     |
+| Content at the first start                 | grid energy at the current price                                                |
+
+Below MIN_SOC nothing is booked, so an inverter that charges for its backup reserve does not count. Changing MIN_SOC moves energy into or out of the accounts and can change its origin. There are no losses and no feed-in tariff. A single step back of the SoC (50, 51, 50 %) is ignored.
+
+At negative prices the cost becomes negative. Example: -0.05 per kWh, 5 kW PV surplus and a grid charge with 6 kW book 5 kWh PV at 0 and 1 kWh grid at -0.05 per hour.
+
+`data_quality` tells how complete the data is: `tracked_percent` is the share of the last 24 hours batcontrol has watched the battery (interruptions of up to 10 minutes do not count as a gap), and `accurate` is false below 97 %. That is the case for a day after the first start. `/schedule` reports the same as `estimated_savings_quality`.
+
+The mean price is **not** what batcontrol saves: a battery without batcontrol stores PV energy as well. That comparison is `estimated_savings` in `/schedule`.
 
 ### Price status
 
